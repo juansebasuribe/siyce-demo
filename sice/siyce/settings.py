@@ -174,21 +174,21 @@ AUTHENTICATION_BACKENDS = (
 CORS_ORIGIN_WHITELIST = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
-    "http://72.61.6.173:8000",
+    "http://72.61.6.173",
 ]
 
 CORS_ALLOWED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
-    "http://72.61.6.173:8000",
-    "http://72.61.6.173:8000"
+    "http://72.61.6.173",
+    "http://72.61.6.173"
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
     "http://72.61.6.173",
-    "http://72.61.6.173:8000"
+    "http://72.61.6.173"
 ]
 
 PASSWORD_HASHERS = [
