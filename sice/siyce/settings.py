@@ -135,7 +135,8 @@ USE_TZ = True
 
 # Configuración de archivos estáticos
 STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+
 STATICFILES_DIRS = [
     os.path.join(BASE_DIR, 'static'),
 ]
@@ -173,16 +174,21 @@ AUTHENTICATION_BACKENDS = (
 CORS_ORIGIN_WHITELIST = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
+    "72.61.6.173",
 ]
 
 CORS_ALLOWED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
+    "72.61.6.173",
+    "72.61.6.173:8000"
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
+    "72.61.6.173",
+    "72.61.6.173:8000"
 ]
 
 PASSWORD_HASHERS = [
