@@ -187,8 +187,8 @@ CORS_ALLOWED_ORIGINS = [
 CSRF_TRUSTED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
-    "72.61.6.173",
-    "72.61.6.173:8000"
+    "http://72.61.6.173",
+    "http://72.61.6.173:8000"
 ]
 
 PASSWORD_HASHERS = [
