@@ -21,6 +21,9 @@ DOMAIN = env('DOMAIN')
 ALLOWED_HOSTS = [
     "127.0.0.1",
     "localhost",
+    "72.61.6.173",
+    "comerializadoratita.com",
+    "0.0.0.0"
 ]
 
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
@@ -130,12 +133,19 @@ USE_I18N = True
 USE_L10N = True
 USE_TZ = True
 
-
-STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+# Configuración de archivos estáticos
 STATIC_URL = '/static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+STATICFILES_DIRS = [
+    os.path.join(BASE_DIR, 'static'),
+]
 
+# Configuración de archivos media
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# WhiteNoise para servir archivos estáticos
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': [
@@ -161,24 +171,18 @@ AUTHENTICATION_BACKENDS = (
 )
 
 CORS_ORIGIN_WHITELIST = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
+    "http://comercializadoratita.com",
+    "http://www.comercializadoratita.com",
 ]
 
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
+    "http://comercializadoratita.com",
+    "http://www.comercializadoratita.com",
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    'http://localhost:8000',
-    'http://127.0.0.1:8000',
+    "http://comercializadoratita.com",
+    "http://www.comercializadoratita.com",
 ]
 
 PASSWORD_HASHERS = [
@@ -224,7 +228,24 @@ DJOSER = {
 
 AUTH_USER_MODEL = "user.CustomUser"
 
-
+if DEBUG:
+    # Para desarrollo - menos restrictivo
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SECURE_BROWSER_XSS_FILTER = False
+    SECURE_CONTENT_TYPE_NOSNIFF = False
+else:
+    # Para producción - más seguro
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_HSTS_SECONDS = 31536000  # 1 año
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    
 if not DEBUG:
     DEFAULT_FROM_EMAIL = 'Barber-Class <barberclass@gmail.com>'
     EMAIL_BACKEND= env('EMAIL_BACKEND')
