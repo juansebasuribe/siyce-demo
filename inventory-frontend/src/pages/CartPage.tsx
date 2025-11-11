@@ -11,7 +11,6 @@ import { useAuth } from '../shared/stores';
 import { cartService } from '../features/products/services/cartService';
 import warehouseService, {
   type WarehouseAssignment,
-  type WarehouseLocation,
 } from '../shared/services/warehouseService';
 
 

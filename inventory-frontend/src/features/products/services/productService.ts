@@ -17,7 +17,6 @@ import type {
   ProductProviderCreate
 } from '../../../shared/types/product.types';
 import { apiClient } from '../../../shared/services';
-import { ApiClientError } from '../../../shared/services/api/apiClient';
 import { PRODUCT_API_ENDPOINTS, PAGINATION_CONFIG, FILTER_CONFIG } from '../constants';
 import { imageService } from './imageService';
 

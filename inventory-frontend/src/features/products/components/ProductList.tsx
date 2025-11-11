@@ -64,10 +64,6 @@ const ProductList: React.FC<ProductListProps> = ({
   });
   const [searchInput, setSearchInput] = useState(initialFilters.search || '');
 
-  const _instanceId = React.useRef(Math.random().toString(36).slice(2, 9));
-  React.useEffect(() => {
-  }, []);
-
   // Cargar productos
   const loadProducts = async (page: number = 1, currentFilters = filters) => {
     try {

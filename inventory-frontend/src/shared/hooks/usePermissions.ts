@@ -18,7 +18,6 @@ interface UsePermissionsReturn {
   isSeller: boolean;
   isSellerTT: boolean;
   isSellerExecutive: boolean;
-  isAdministrator: boolean;
   userRole: UserRole | null;
   roleDisplayName: string;
 }
@@ -34,7 +33,6 @@ const ROLE_HIERARCHY: Record<UserRole, number> = {
   'seller_executive': 5, // Vendedor ejecutivo (puede cambiar precios)
   'manager': 6,          // Gerente (legacy)
   'supervisor': 7,       // Supervisor (casi todo)
-  'administrator': 8     // Administrador (todo)
 };
 
 const ROLE_DISPLAY_NAMES: Record<UserRole, string> = {
@@ -45,7 +43,6 @@ const ROLE_DISPLAY_NAMES: Record<UserRole, string> = {
   'seller': 'Vendedor',
   'seller_tt': 'Vendedor T&T',
   'seller_executive': 'Vendedor Ejecutivo',
-  'administrator': 'Administrador'
 };
 
 // ========================
@@ -103,7 +100,6 @@ export const usePermissions = (): UsePermissionsReturn => {
   const isSeller = hasRole('seller');
   const isSellerTT = hasRole('seller_tt');
   const isSellerExecutive = hasRole('seller_executive');
-  const isAdministrator = hasRole('administrator');
 
   return {
     hasRole,
@@ -117,7 +113,6 @@ export const usePermissions = (): UsePermissionsReturn => {
     isSeller,
     isSellerTT,
     isSellerExecutive,
-    isAdministrator,
     userRole,
     roleDisplayName
   };

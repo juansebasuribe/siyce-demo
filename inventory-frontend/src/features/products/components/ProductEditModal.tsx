@@ -7,7 +7,6 @@ import {
   Upload,
   Trash2,
   Save,
-  Users,
 } from "lucide-react";
 import { productService } from "../services/productService";
 import { categoryService } from "../services/categoryService";

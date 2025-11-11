@@ -72,10 +72,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
 
 // Configuraciones específicas por rol
 export const ROLE_DASHBOARD_CONFIGS: Record<string, Partial<DashboardConfig>> = {
-  administrator: {
-    // Administradores ven todo
-    widgets: DEFAULT_DASHBOARD_CONFIG.widgets
-  },
+ 
   supervisor: {
     // Supervisores ven casi todo
     widgets: DEFAULT_DASHBOARD_CONFIG.widgets

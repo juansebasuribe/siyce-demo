@@ -145,7 +145,7 @@ const MainDashboardPage: React.FC = () => {
     setProductToEdit(null);
   }, []);
 
-  const handleProductUpdated = useCallback((product: any) => {
+  const handleProductUpdated = useCallback(() => {
 
     // Cerrar modal de forma síncrona para que React retire el árbol del modal
     try {

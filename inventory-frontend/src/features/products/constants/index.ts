@@ -195,29 +195,29 @@ export const VIEW_MODES = {
 // ========================================
 
 export const PRODUCT_PERMISSIONS = {
-  VIEW: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive', 'administrator'],
-  CREATE: ['editor', 'supervisor', 'administrator'],
-  UPDATE: ['editor', 'supervisor', 'administrator'],
-  DELETE: ['supervisor', 'administrator'],
-  MANAGE_IMAGES: ['editor', 'supervisor', 'administrator'],
-  MANAGE_PROVIDERS: ['editor', 'supervisor', 'administrator'],
-  VIEW_COST_PRICES: ['supervisor', 'administrator'],
-  MODIFY_PRICES: ['supervisor', 'administrator'],
+  VIEW: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive'],
+  CREATE: ['editor', 'supervisor', ],
+  UPDATE: ['editor', 'supervisor'],
+  DELETE: ['supervisor'],
+  MANAGE_IMAGES: ['editor', 'supervisor'],
+  MANAGE_PROVIDERS: ['editor', 'supervisor'],
+  VIEW_COST_PRICES: ['supervisor'],
+  MODIFY_PRICES: ['supervisor'],
 } as const;
 
 export const CATEGORY_PERMISSIONS = {
-  VIEW: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive', 'administrator'],
-  CREATE: ['editor', 'supervisor', 'administrator'],
-  UPDATE: ['editor', 'supervisor', 'administrator'],
-  DELETE: ['supervisor', 'administrator'],
+  VIEW: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive'],
+  CREATE: ['editor', 'supervisor'],
+  UPDATE: ['editor', 'supervisor'],
+  DELETE: ['supervisor'],
 } as const;
 
 export const PROVIDER_PERMISSIONS = {
-  VIEW: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive', 'administrator'],
-  CREATE: ['editor', 'supervisor', 'administrator'],
-  UPDATE: ['editor', 'supervisor', 'administrator'],
-  DELETE: ['supervisor', 'administrator'],
-  RATE: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive', 'administrator'],
+  VIEW: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive'],
+  CREATE: ['editor', 'supervisor'],
+  UPDATE: ['editor', 'supervisor'],
+  DELETE: ['supervisor'],
+  RATE: ['operator', 'editor', 'supervisor', 'manager', 'seller', 'seller_tt', 'seller_executive'],
 } as const;
 
 // ========================================
