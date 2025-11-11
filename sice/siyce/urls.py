@@ -6,6 +6,7 @@ from django.urls import include
 from django.urls import re_path
 
 urlpatterns = [
+    path('', include('apps.user.urls')),
     path('auth/', include('djoser.urls')),
     path('auth/', include('djoser.urls.jwt')),
     path('auth/', include('djoser.social.urls')),
