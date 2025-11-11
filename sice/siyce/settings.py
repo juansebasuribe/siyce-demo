@@ -235,13 +235,14 @@ DJOSER = {
 
 AUTH_USER_MODEL = "user.CustomUser"
 
-""" if DEBUG:
-    # Para desarrollo - menos restrictivo
-    SECURE_SSL_REDIRECT = False
-    SESSION_COOKIE_SECURE = False
-    CSRF_COOKIE_SECURE = False
-    SECURE_BROWSER_XSS_FILTER = False
-    SECURE_CONTENT_TYPE_NOSNIFF = False
+# if DEBUG:
+# Para desarrollo - menos restrictivo
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_BROWSER_XSS_FILTER = False
+SECURE_CONTENT_TYPE_NOSNIFF = False
+"""
 else: 
 # Para producción - más seguro
 SECURE_SSL_REDIRECT = True
