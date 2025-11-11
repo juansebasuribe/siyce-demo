@@ -23,7 +23,7 @@ ALLOWED_HOSTS = [
     "localhost",
     "72.61.6.173",
     "comerializadoratita.com",
-    "0.0.0.0"
+    "www.comercializadoratita.com",
 ]
 
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
@@ -251,6 +251,9 @@ else:
     SECURE_HSTS_SECONDS = 31536000  # 1 año
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    X_FRAME_OPTIONS = 'SAMEORIGIN'
+
     
 if not DEBUG:
     DEFAULT_FROM_EMAIL = 'Barber-Class <barberclass@gmail.com>'
