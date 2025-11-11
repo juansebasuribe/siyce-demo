@@ -253,7 +253,9 @@ else:
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-    X_FRAME_OPTIONS = 'SAMEORIGIN'
+    # X_FRAME_OPTIONS = 'SAMEORIGIN'
+    X_FRAME_OPTIONS = 'DENY'
+
     
 if not DEBUG:
     DEFAULT_FROM_EMAIL = 'Barber-Class <barberclass@gmail.com>'
