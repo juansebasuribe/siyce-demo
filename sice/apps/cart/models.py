@@ -459,6 +459,20 @@ class CartItem(BaseModel, AuditModel):
         help_text=_("Valor descontado por unidad producto")
     )
     
+    additional_discount_amount = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))],
+        verbose_name=_("Valor descuento adicional"),
+        help_text=_("Valor descontado por unidad producto")
+    )
+
+    class Meta:
+        verbose_name = _("Item de carrito")
+        verbose_name_plural = _("Items de carrito")
+        unique_together = (('cart', 'product'),)
+        
     class Meta:
         verbose_name = _("Item del Carrito")
         verbose_name_plural = _("Items del Carrito")
@@ -467,7 +481,7 @@ class CartItem(BaseModel, AuditModel):
         indexes = [
             models.Index(fields=['cart', 'product']),
         ]
-    
+        
     def __str__(self):
         return f"{self.quantity} x {self.product.name} - {self.cart.uuid_cart}"
     

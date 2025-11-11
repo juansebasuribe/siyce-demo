@@ -471,13 +471,22 @@ const MainDashboardPage: React.FC = () => {
                 <h2 className="text-3xl font-bold text-gray-900">Gestión de Equipo</h2>
                 <p className="text-gray-600 mt-1">Control de usuarios y vendedores</p>
               </div>
-              <button 
-                onClick={() => setShowCreateUserModal(true)}
-                className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors flex items-center space-x-2"
-              >
-                <Plus size={16} />
-                <span>Nuevo Usuario</span>
-              </button>
+              <div className="flex flex-wrap gap-3">
+                <button 
+                  onClick={() => setShowCreateUserModal(true)}
+                  className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors flex items-center space-x-2"
+                >
+                  <Plus size={16} />
+                  <span>Nuevo Usuario</span>
+                </button>
+                <button
+                  onClick={() => navigate('/auth/users')}
+                  className="px-4 py-2 border border-cyan-600 text-cyan-600 rounded-lg hover:bg-cyan-50 transition-colors flex items-center space-x-2"
+                >
+                  <Users size={16} />
+                  <span>Ir a /auth/users</span>
+                </button>
+              </div>
             </div>
             
             <div className="bg-white rounded-xl shadow-sm border border-gray-100">
