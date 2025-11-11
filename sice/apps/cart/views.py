@@ -2,10 +2,11 @@ import  uuid
 from django.db.models import Sum
 from django.conf import settings
 from decimal import Decimal, InvalidOperation
+from django.core.exceptions import ValidationError
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError
+from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError as DRFValidationError
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 
 from apps.product.models import Product
@@ -550,13 +551,6 @@ class CartAddItemView(APIView):
                 existing_quantity = existing_item.quantity
             except CartItem.DoesNotExist:
                 existing_item = None
-            #try:
-            existing_item = cart.items.get(product=product)
-            existing_quantity = existing_item.quantity
-            #print(f"🔄 Producto ya en carrito. Cantidad existente: {existing_quantity}")
-            #except CartItem.DoesNotExist:
-            #print(f"🆕 Producto nuevo en carrito")
-            
             if replace:
                 total_quantity = quantity
             else:
@@ -629,7 +623,7 @@ class CartAddItemView(APIView):
                 status=status.HTTP_201_CREATED
             )
             
-        except ValidationError as e:
+        except (DRFValidationError, ValidationError) as e:
             #print(f"❌ Error de validación: {str(e)}")
             return Response(
                 {"error": str(e)}, 
@@ -905,7 +899,7 @@ class CartCloseAndCreateOrderView(APIView):
                 #print("🎯 Enviando respuesta exitosa")
                 return Response(response_data, status=status.HTTP_201_CREATED)
                 
-            except ValidationError as e:
+            except (DRFValidationError, ValidationError) as e:
                 error_message = str(e)
                 #print(f"❌ Error de validación: {error_message}")
                 
