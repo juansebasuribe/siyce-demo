@@ -29,7 +29,7 @@ export interface UserProfile extends BaseEntity {
   role: UserRole;
 }
 
-export type UserRole = 'operator' | 'editor' | 'supervisor' | 'manager' | 'seller' | 'seller_tt' | 'seller_executive';
+export type UserRole = 'operator' | 'editor' | 'supervisor' | 'manager' | 'seller' | 'seller_tt' | 'seller_executive' | 'administrator' ;
 
 export type ProductStatus = 'active' | 'inactive' | 'discontinued' | 'out_of_stock';
 
