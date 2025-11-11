@@ -22,7 +22,7 @@ ALLOWED_HOSTS = [
     "127.0.0.1",
     "localhost",
     "72.61.6.173",
-    "comerializadoratita.com",
+    "comercializadoratita.com",
     "www.comercializadoratita.com",
     ".comercializadoratita.com", 
 ]
@@ -136,10 +136,10 @@ USE_TZ = True
 
 # Configuración de archivos estáticos
 STATIC_URL = '/static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 STATICFILES_DIRS = [
-    os.path.join(BASE_DIR, 'staticfiles'),
+    os.path.join(BASE_DIR, 'static'),
 ]
 
 # Configuración de archivos media
@@ -242,7 +242,7 @@ AUTH_USER_MODEL = "user.CustomUser"
     CSRF_COOKIE_SECURE = False
     SECURE_BROWSER_XSS_FILTER = False
     SECURE_CONTENT_TYPE_NOSNIFF = False
-else: """
+else: 
 # Para producción - más seguro
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
@@ -254,7 +254,7 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 X_FRAME_OPTIONS = 'SAMEORIGIN'
-
+"""
     
 if not DEBUG:
     DEFAULT_FROM_EMAIL = 'Barber-Class <barberclass@gmail.com>'
