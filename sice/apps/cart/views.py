@@ -545,6 +545,11 @@ class CartAddItemView(APIView):
             
             # Para productos existentes en el carrito, calcular la cantidad total
             existing_quantity = 0
+            try:
+                existing_item = cart.items.get(product=product)
+                existing_quantity = existing_item.quantity
+            except CartItem.DoesNotExist:
+                existing_item = None
             #try:
             existing_item = cart.items.get(product=product)
             existing_quantity = existing_item.quantity
