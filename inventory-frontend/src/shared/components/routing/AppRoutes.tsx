@@ -26,7 +26,6 @@ import {
   LogoutPage, 
   DashboardPage, 
   HomePage,
-  ProductServiceTestPage,
   ProductsPage,
   MainDashboardPage,
   SellerDashboardPage,
@@ -108,16 +107,6 @@ export const AppRoutes: React.FC = () => {
         element={
           <ProtectedRoute requiredRoles={['operator', 'editor', 'supervisor', 'manager', 'seller_executive']}>
             <DashboardPage />
-          </ProtectedRoute>
-        } 
-      />
-
-      {/* TEMPORAL - Página de pruebas de servicios */}
-      <Route 
-        path="/test-services" 
-        element={
-          <ProtectedRoute requiredRoles={['operator', 'editor', 'supervisor', 'manager', 'seller_executive']}>
-            <ProductServiceTestPage />
           </ProtectedRoute>
         } 
       />
