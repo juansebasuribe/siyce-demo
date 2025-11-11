@@ -19,8 +19,7 @@ urlpatterns = [
     path('api/inventory/v1/', include('apps.inventory.urls')),
     path('api/cart/v1/', include('apps.cart.urls')),
     path('api/order/v1/', include('apps.order.urls')),
-    
-    #path("admin/", admin.site.urls),
+    path("admin/", admin.site.urls),
 ]
 
 if settings.DEBUG:
