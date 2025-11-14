@@ -7,6 +7,8 @@ import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
 import { providerService } from '../../../shared/services/providerService';
 import type { ProductCreate, Provider } from '../../../shared/types/product.types';
+import BarcodeScanner from './BarcodeScanner';
+
 
 interface Category {
   id: number;
@@ -52,6 +54,14 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
   const [mainImagePreview, setMainImagePreview] = useState<string>('');
   const [additionalImages, setAdditionalImages] = useState<File[]>([]);
   const [additionalImagePreviews, setAdditionalImagePreviews] = useState<string[]>([]);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [detectedCode, setDetectedCode] = useState('');
+
+  const handleBarcodeDetected = (code: string) => {
+    setDetectedCode(code);
+    setFormData(prev => ({ ...prev, bar_code: code }));
+    setIsScannerOpen(false);
+  };
 
   // Cargar categorías al montar el componente
   useEffect(() => {
@@ -352,6 +362,28 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
                 placeholder="Ej: 123456789012"
                 required
               />
+              <div className="mt-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsScannerOpen(true)}
+                className="inline-flex items-center px-3 py-2 bg-cyan-600 text-white rounded-lg text-sm font-medium hover:bg-cyan-500 transition"
+              >
+                Escanear código
+              </button>
+              {detectedCode && (
+                <span className="text-xs text-emerald-600 font-semibold">
+                  Último código detectado: {detectedCode}
+                </span>
+              )}
+            </div>
+            {isScannerOpen && (
+              <BarcodeScanner
+                isOpen={isScannerOpen}
+                onDetect={handleBarcodeDetected}
+                onClose={() => setIsScannerOpen(false)}
+                instructions="Apunta la cámara al código de barras del producto."
+              />
+            )}
               {errors.bar_code && <p className="text-red-500 text-xs mt-1">{errors.bar_code}</p>}
             </div>
 

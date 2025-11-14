@@ -123,7 +123,7 @@ const HomePage: React.FC = () => {
               </Button>
             </Link>
             <Button variant="outline" size="lg" className="px-8 py-3">
-              Ver Demo
+              Entrar
             </Button>
           </div>
         </div>
