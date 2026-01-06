@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
+﻿import React, { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Portal } from '../shared/components';
@@ -299,7 +299,7 @@ const MainDashboardPage: React.FC = () => {
               </div>
               
               <button
-                onClick={() => navigate('/admin/orders')}
+                onClick={() => navigate('/panel/orders')}
                 className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md hover:border-green-200 transition-all text-left cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -588,7 +588,7 @@ const MainDashboardPage: React.FC = () => {
                       <li key={section.id}>
                         <button
                           onClick={() => {
-                            navigate('/admin/categories');
+                            navigate('/panel/categories');
                             setSidebarOpen(false);
                           }}
                           className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
@@ -608,7 +608,7 @@ const MainDashboardPage: React.FC = () => {
                       <li key={section.id}>
                         <button
                           onClick={() => {
-                            navigate('/admin/orders');
+                            navigate('/panel/orders');
                             setSidebarOpen(false);
                           }}
                           className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
@@ -628,7 +628,7 @@ const MainDashboardPage: React.FC = () => {
                       <li key={section.id}>
                         <button
                           onClick={() => {
-                            navigate('/admin/inventory');
+                            navigate('/panel/inventory');
                             setSidebarOpen(false);
                           }}
                           className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
@@ -648,7 +648,7 @@ const MainDashboardPage: React.FC = () => {
                       <li key={section.id}>
                         <button
                           onClick={() => {
-                            navigate('/admin/products');
+                            navigate('/panel/products');
                             setSidebarOpen(false);
                           }}
                           className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
@@ -844,4 +844,5 @@ const MainDashboardPage: React.FC = () => {
 };
 
 export default MainDashboardPage;
+
 

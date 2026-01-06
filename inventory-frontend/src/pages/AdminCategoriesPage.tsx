@@ -1,4 +1,4 @@
-// src/pages/AdminCategoriesPage.tsx
+﻿// src/pages/panelCategoriesPage.tsx
 
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit, RefreshCw, FolderPlus, ArrowLeft, Home } from 'lucide-react';
@@ -155,7 +155,7 @@ export const AdminCategoriesPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => navigate('/admin')}
+                onClick={() => navigate('/panel')}
                 className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -168,7 +168,7 @@ export const AdminCategoriesPage: React.FC = () => {
               </div>
             </div>
             <button
-              onClick={() => navigate('/admin')}
+              onClick={() => navigate('/panel')}
               className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
               title="Ir al inicio"
             >
@@ -511,3 +511,4 @@ export const AdminCategoriesPage: React.FC = () => {
 };
 
 export default AdminCategoriesPage;
+

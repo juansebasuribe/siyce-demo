@@ -1,4 +1,4 @@
-// src/pages/AdminProductsPage.tsx
+﻿// src/pages/panelProductsPage.tsx
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -708,7 +708,7 @@ export const AdminProductsPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
               <button
                 type="button"
-                onClick={() => navigate('/admin')}
+                onClick={() => navigate('/panel')}
                 className="inline-flex items-center gap-1 transition-colors hover:text-gray-900"
               >
                 <Home className="h-4 w-4" />
@@ -1071,3 +1071,4 @@ export const AdminProductsPage: React.FC = () => {
 };
 
 export default AdminProductsPage;
+

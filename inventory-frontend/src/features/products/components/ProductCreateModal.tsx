@@ -2,7 +2,7 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { X, Package, DollarSign, Hash, FileText, Tag, Upload, Image, Trash2, ArrowUpDown, Users } from 'lucide-react';
+import { X, Package, DollarSign, Hash, FileText, Tag, Upload, Image, Trash2, Users } from 'lucide-react';
 import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
 import { providerService } from '../../../shared/services/providerService';
@@ -39,8 +39,8 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
     name: '',
     description: '',
     bar_code: '',
-    retail_price: 0,
-    cost_price: 0,
+    retail_price: '' as unknown as number,
+    cost_price: '' as unknown as number,
     category: 1,
     provider: undefined
   });
@@ -94,10 +94,14 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
-    
+
+    const nextValue = type === 'number'
+      ? (value === '' ? '' : parseFloat(value))
+      : value;
+
     setFormData(prev => ({
       ...prev,
-      [name]: type === 'number' ? parseFloat(value) || 0 : value
+      [name]: nextValue as any
     }));
 
     // Limpiar error del campo cuando el usuario empiece a escribir
@@ -252,15 +256,22 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
 
     setLoading(true);
     try {
+      const retailPrice =
+        typeof formData.retail_price === 'number' ? formData.retail_price : 0;
+      const costPrice =
+        typeof formData.cost_price === 'number' ? formData.cost_price : 0;
+
       // Preparar datos del producto con imágenes
-        const productData: ProductCreate = {
-          ...formData,
+      const productData: ProductCreate = {
+        ...formData,
+        retail_price: retailPrice,
+        cost_price: costPrice,
         main_image: mainImage || undefined,
         // TEMPORAL: Deshabilitar imágenes adicionales hasta que se arregle el backend
-        additional_images: ENABLE_ADDITIONAL_IMAGES && additionalImages.length > 0 ? additionalImages.map((file, index) => ({ 
-          image: file, 
+        additional_images: ENABLE_ADDITIONAL_IMAGES && additionalImages.length > 0 ? additionalImages.map((file, index) => ({
+          image: file,
           order: index + 1,
-          is_active: true 
+          is_active: true
         })) : undefined
       };
 
@@ -276,9 +287,10 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
           name: '',
           description: '',
           bar_code: '',
-          retail_price: 0,
-          cost_price: 0,
-          category: 1
+          retail_price: '' as unknown as number,
+          cost_price: '' as unknown as number,
+          category: 1,
+          provider: undefined
         });
         setErrors({});
         
@@ -416,7 +428,7 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
               <input
                 type="number"
                 name="retail_price"
-                value={formData.retail_price}
+                value={formData.retail_price ? formData.retail_price : ''}
                 onChange={handleInputChange}
                 step="0.01"
                 min="0"
@@ -438,7 +450,7 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
               <input
                 type="number"
                 name="cost_price"
-                value={formData.cost_price}
+                value={formData.cost_price ? formData.cost_price : ''}
                 onChange={handleInputChange}
                 step="0.01"
                 min="0"
