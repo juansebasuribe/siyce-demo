@@ -1,4 +1,4 @@
-// src/pages/HomePage.tsx
+﻿// src/pages/HomePage.tsx
 import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { 
@@ -37,7 +37,7 @@ const HomePage: React.FC = () => {
         case 'supervisor':
         case 'editor':
         case 'operator':
-          navigate('/admin', { replace: true });
+          navigate('/panel', { replace: true });
           break;
         default:
           // Si no tiene rol definido, ir a dashboard
@@ -95,9 +95,9 @@ const HomePage: React.FC = () => {
                   Iniciar Sesión
                 </Button>
               </Link>
-              <Link to="/dashboard">
+              <Link to="/panel">
                 <Button>
-                  Ir al Dashboard
+                  Ir al panel
                 </Button>
               </Link>
             </div>
