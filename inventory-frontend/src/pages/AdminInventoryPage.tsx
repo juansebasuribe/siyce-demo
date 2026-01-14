@@ -912,7 +912,7 @@ export const AdminInventoryPage: React.FC = () => {
               <ArrowDownCircle className="h-4 w-4" />
               Nueva Entrada
             </button>
-            <button
+            {/*<button
               type="button"
               onClick={() => handleOpenMovementModal('exit')}
               disabled={isModalTransitioning}
@@ -920,7 +920,7 @@ export const AdminInventoryPage: React.FC = () => {
             >
               <ArrowUpCircle className="h-4 w-4" />
               Nueva Salida
-            </button>
+            </button>*/}
           </div>
         </div>
       </div>
