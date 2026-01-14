@@ -51,8 +51,8 @@ export const IMAGE_CONFIG = {
   
   // Tamaños
   MAX_SIZE: 5 * 1024 * 1024, // 5MB
-  MAX_WIDTH: 2048,
-  MAX_HEIGHT: 2048,
+  MAX_WIDTH: 4096,
+  MAX_HEIGHT: 4096,
   MIN_WIDTH: 100,
   MIN_HEIGHT: 100,
   
