@@ -15,7 +15,8 @@ import {
   Download,
   Menu,
   X,
-  MapPin
+  MapPin,
+  LogOut
 } from 'lucide-react';
 
 // Importaciones estáticas (componentes ligeros)
@@ -542,6 +543,13 @@ const MainDashboardPage: React.FC = () => {
                 <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">
                   0
                 </span>
+              </button>
+              <button
+                onClick={() => navigate('/auth/logout')}
+                className="flex items-center space-x-2 px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Cerrar sesión</span>
               </button>
               <div className="flex items-center space-x-2">
                 <div className="w-8 h-8 bg-gradient-to-r from-orange-400 to-pink-400 rounded-full flex items-center justify-center">
