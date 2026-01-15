@@ -912,7 +912,7 @@ export const AdminInventoryPage: React.FC = () => {
               <ArrowDownCircle className="h-4 w-4" />
               Nueva Entrada
             </button>
-            {/*<button
+            <button
               type="button"
               onClick={() => handleOpenMovementModal('exit')}
               disabled={isModalTransitioning}
@@ -920,7 +920,16 @@ export const AdminInventoryPage: React.FC = () => {
             >
               <ArrowUpCircle className="h-4 w-4" />
               Nueva Salida
-            </button>*/}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenMovementModal('transfer')}
+              disabled={isModalTransitioning}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors ${COLORS.warning} disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              <Warehouse className="h-4 w-4" />
+              Nueva Transferencia
+            </button>
           </div>
         </div>
       </div>
@@ -1148,6 +1157,16 @@ export const AdminInventoryPage: React.FC = () => {
                             >
                               Salida
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenMovementModal('transfer', item)}
+                              disabled={isModalTransitioning}
+                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${COLORS.warning} disabled:opacity-50 disabled:cursor-not-allowed`}
+                              title="Transferencia"
+                            >
+                              Transferencia
+                            </button>
+
                           </div>
                         </td>
                       </tr>

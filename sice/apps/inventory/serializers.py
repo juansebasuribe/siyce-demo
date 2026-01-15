@@ -313,6 +313,8 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
     
     product_barcode = serializers.CharField(write_only=True, required=True)
     to_location_code = serializers.CharField(write_only=True, required=False)
+    from_location_code = serializers.CharField(write_only=True, required=False)  # <-- agregar
+
     
     # ✅ NUEVOS CAMPOS para ubicación específica
     aisle = serializers.CharField(
@@ -340,7 +342,7 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
     class Meta:
         model = InventoryMovement
         fields = [
-            'id', 'movement_type', 'quantity', 'product_barcode', 'to_location_code',
+            'id', 'movement_type', 'quantity', 'product_barcode', 'from_location_code', 'to_location_code',
             'aisle', 'shelf', 'bin',  # ✅ Campos de ubicación
             'reference_number', 'notes', 'creation_date'
         ]
@@ -352,6 +354,9 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
         quantity = data.get('quantity')
         product_barcode = data.get('product_barcode')
         to_location_code = data.get('to_location_code')
+        from_location_code = data.get('from_location_code')
+
+        
         
         # Validar producto
         try:
@@ -362,20 +367,22 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
                 "product_barcode": f"Producto con código {product_barcode} no encontrado"
             })
         
-        # Validar ubicación para ENTRY
+        # Validar ubicaciones según tipo de movimiento
         if movement_type == MovementType.ENTRY:
             if not to_location_code:
                 raise serializers.ValidationError({
                     "to_location_code": "La ubicación destino es requerida para entradas"
                 })
-            
-            try:
-                location = Location.objects.get(code=to_location_code, active=True)
-                data['_to_location'] = location
-            except Location.DoesNotExist:
+        elif movement_type in [MovementType.EXIT, MovementType.TRANSFER, MovementType.ADJUSTMENT]:
+            if not from_location_code:
                 raise serializers.ValidationError({
-                    "to_location_code": f"Ubicación {to_location_code} no encontrada"
+                    "from_location_code": "La ubicación de origen es requerida"
                 })
+            if movement_type == MovementType.TRANSFER and not to_location_code:
+                raise serializers.ValidationError({
+                    "to_location_code": "La ubicación destino es requerida para transferencias"
+                })
+
         
         # ✅ Validar que si se proporciona alguno de aisle/shelf/bin, se proporcione to_location_code
         has_location_details = any([data.get('aisle'), data.get('shelf'), data.get('bin')])
@@ -388,6 +395,24 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "quantity": "La cantidad debe ser mayor a cero"
             })
+        # Resolver ubicación de origen
+        if from_location_code:
+            try:
+                data['_from_location'] = Location.objects.get(code=from_location_code, active=True)
+            except Location.DoesNotExist:
+                raise serializers.ValidationError({
+                    "from_location_code": f"Ubicación {from_location_code} no encontrada"
+                })
+                
+        # Resolver ubicación de destino
+        if to_location_code:
+            try:
+                data['_to_location'] = Location.objects.get(code=to_location_code, active=True)
+            except Location.DoesNotExist:
+                raise serializers.ValidationError({
+                    "to_location_code": f"Ubicación {to_location_code} no encontrada"
+                })
+
         
         return data
     
@@ -397,8 +422,10 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
         Crear movimiento con actualización de ubicación específica
         """
         try:
+            
             # Extraer datos específicos para escritura
             product_barcode = validated_data.pop('product_barcode', None)
+            from_location_code = validated_data.pop('from_location_code', None)
             to_location_code = validated_data.pop('to_location_code', None)
             aisle = validated_data.pop('aisle', '')
             shelf = validated_data.pop('shelf', '')
@@ -406,7 +433,9 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             
             # Obtener objetos relacionados
             product = validated_data.pop('_product', None)
+            from_location = validated_data.pop('_from_location', None)
             to_location = validated_data.pop('_to_location', None)
+
             
             # Validaciones críticas
             if not product:
@@ -422,12 +451,13 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             # ✅ CREAR el movimiento
             movement = InventoryMovement.objects.create(
                 product=product,
-                from_location=validated_data.get('from_location'),
+                from_location=from_location,
                 to_location=to_location,
                 created_by=user,
                 barcode_scanned=True,
                 **validated_data
             )
+
             
             #print(f"✅ Movimiento creado: {movement.movement_code}")
             
