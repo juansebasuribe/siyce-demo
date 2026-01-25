@@ -34,6 +34,12 @@ interface DashboardMetrics {
 const SellerTaTDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  const canBypassWarehouse = !!(
+    user?.is_superuser ||
+    user?.is_staff ||
+    ['manager', 'supervisor', 'editor'].includes(user?.profile?.role || '')
+  );
   
   // State - Cambiar estado inicial a 'products' en lugar de 'overview'
   const [activeSection, setActiveSection] = useState<string>('products');
@@ -212,7 +218,7 @@ const SellerTaTDashboardPage: React.FC = () => {
       )}
 
       {/* No Warehouse Warning */}
-      {warehouseAssignments.length === 0 && !loading && (
+      {warehouseAssignments.length === 0 && !loading && !canBypassWarehouse && (
         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-6 rounded-lg">
           <div className="flex items-center space-x-3">
             <AlertCircle className="w-6 h-6 text-yellow-600" />

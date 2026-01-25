@@ -22,6 +22,12 @@ const ProductList = lazy(() => import('../features/products/components/ProductLi
 const SellerDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  const canBypassWarehouse = !!(
+    user?.is_superuser ||
+    user?.is_staff ||
+    ['manager', 'supervisor', 'editor'].includes(user?.profile?.role || '')
+  );
   
   // State
   const [activeSection, setActiveSection] = useState<string>('products');
@@ -141,7 +147,7 @@ const SellerDashboardPage: React.FC = () => {
   }
 
   // Warning si no tiene bodegas asignadas
-  if (warehouseAssignments.length === 0) {
+  if (warehouseAssignments.length === 0 && !canBypassWarehouse) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-8 rounded-lg max-w-md">
