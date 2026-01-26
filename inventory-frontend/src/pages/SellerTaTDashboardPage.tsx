@@ -9,7 +9,8 @@ import {
   MapPin,
   AlertCircle,
   FileText,
-  Store
+  Store,
+  LogOut
 } from 'lucide-react';
 import { useAuth } from '../shared/stores';
 import warehouseService, { type WarehouseAssignment } from '../shared/services/warehouseService';
@@ -32,7 +33,7 @@ interface DashboardMetrics {
 }
 
 const SellerTaTDashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   const canBypassWarehouse = !!(
@@ -104,6 +105,11 @@ const SellerTaTDashboardPage: React.FC = () => {
 
   const handleGoToCart = () => {
     navigate('/seller-tat/cart');
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/auth/login', { replace: true });
   };
 
   // ========================
@@ -383,7 +389,7 @@ const SellerTaTDashboardPage: React.FC = () => {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center space-x-4">
               <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg flex items-center justify-center">
                 <Store className="w-6 h-6 text-white" />
@@ -394,9 +400,9 @@ const SellerTaTDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center space-x-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:space-x-4">
               {/* Navigation Tabs - Sin botón Panel */}
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setActiveSection('products')}
                   className={`px-4 py-2 rounded-lg transition-colors flex items-center space-x-2 ${
@@ -421,10 +427,18 @@ const SellerTaTDashboardPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <p className="text-sm font-medium text-gray-900">{user?.username}</p>
                 <p className="text-xs text-purple-600 font-medium">Vendedor TaT</p>
               </div>
+              <button
+                onClick={handleLogout}
+                className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors flex items-center space-x-2 w-fit"
+                title="Cerrar sesion"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Salir</span>
+              </button>
             </div>
           </div>
         </div>

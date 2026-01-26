@@ -54,7 +54,7 @@ class WarehouseAssignmentListCreateView(generics.ListCreateAPIView):
     ordering = ['-assigned_date']
 
     def get_queryset(self):
-        return WarehouseAssignment.objects.filter(is_active=True)
+        return WarehouseAssignment.objects.all()
 
     def perform_create(self, serializer):
         serializer.save(assigned_by=self.request.user)
@@ -66,8 +66,8 @@ class WarehouseAssignmentRetrieveUpdateDestroyView(generics.RetrieveUpdateDestro
     """
     permission_classes = [IsSupervisorOrAdmin]
     serializer_class = WarehouseAssignmentSerializer
-    queryset = WarehouseAssignment.objects.filter(is_active=True)
-
+    queryset = WarehouseAssignment.objects.all()
+    
     def perform_destroy(self, instance):
         # Soft delete en lugar de eliminación física
         instance.is_active = False

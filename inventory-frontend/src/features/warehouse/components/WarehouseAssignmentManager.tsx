@@ -177,18 +177,21 @@ const WarehouseAssignmentManager: React.FC = () => {
     setSelectedRole('');
   };
 
-  const handleDeleteAssignment = async (id: number) => {
-    if (!confirm('Desactivar esta asignacion?')) {
+  const handleToggleAssignment = async (assignment: WarehouseAssignment) => {
+    const actionLabel = assignment.is_active ? 'Desactivar' : 'Activar';
+    if (!confirm(`${actionLabel} esta asignacion?`)) {
       return;
     }
 
     try {
-      await warehouseService.deactivateWarehouseAssignment(id);
-      setSuccess('Asignacion desactivada exitosamente');
+      await warehouseService.updateWarehouseAssignment(assignment.id, {
+        is_active: !assignment.is_active,
+      });
+      setSuccess(`Asignacion ${assignment.is_active ? 'desactivada' : 'activada'} exitosamente`);
       loadData();
     } catch (err: any) {
-      console.error('Error deleting assignment:', err);
-      setError('Error al desactivar asignacion');
+      console.error('Error updating assignment:', err);
+      setError(`Error al ${assignment.is_active ? 'desactivar' : 'activar'} asignacion`);
     }
   };
 
@@ -375,6 +378,9 @@ const WarehouseAssignmentManager: React.FC = () => {
                   Rol
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Estado
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Fecha Asignación
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -388,7 +394,7 @@ const WarehouseAssignmentManager: React.FC = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredAssignments.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
                     No hay asignaciones que coincidan con los filtros
                   </td>
                 </tr>
@@ -426,6 +432,17 @@ const WarehouseAssignmentManager: React.FC = () => {
                         {assignment.role_details.name}
                       </span>
                     </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 py-1 text-xs font-medium rounded ${
+                          assignment.is_active
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {assignment.is_active ? 'Activa' : 'Inactiva'}
+                      </span>
+                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {new Date(assignment.assigned_date).toLocaleDateString('es-ES')}
                     </td>
@@ -434,11 +451,19 @@ const WarehouseAssignmentManager: React.FC = () => {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <button
-                        onClick={() => handleDeleteAssignment(assignment.id)}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                        title="Desactivar asignación"
+                        onClick={() => handleToggleAssignment(assignment)}
+                        className={`p-2 rounded-lg transition-colors ${
+                          assignment.is_active
+                            ? 'text-red-600 hover:bg-red-50'
+                            : 'text-green-600 hover:bg-green-50'
+                        }`}
+                        title={assignment.is_active ? 'Desactivar asignacion' : 'Activar asignacion'}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        {assignment.is_active ? (
+                          <Trash2 className="w-4 h-4" />
+                        ) : (
+                          <CheckCircle className="w-4 h-4" />
+                        )}
                       </button>
                     </td>
                   </tr>

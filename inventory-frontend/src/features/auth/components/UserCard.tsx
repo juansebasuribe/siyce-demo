@@ -176,7 +176,7 @@ export const UserCard: React.FC<UserCardProps> = ({
               }
             }}
             className="p-2 bg-white text-red-600 border border-red-300 rounded-lg hover:bg-red-50 hover:border-red-400 transition-all duration-200 flex items-center justify-center shadow-sm hover:shadow"
-            title="Eliminar usuario"
+            title="Desactivar usuario"
           >
             <svg
               className="w-4 h-4"

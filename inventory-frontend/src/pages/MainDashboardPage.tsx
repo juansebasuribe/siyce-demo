@@ -2,6 +2,7 @@
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Portal } from '../shared/components';
+import { useAuth } from '../shared/stores';
 import { 
   Package, 
   Warehouse, 
@@ -71,6 +72,7 @@ interface DashboardMetrics {
 const MainDashboardPage: React.FC = () => {
   // Estados básicos
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -480,13 +482,7 @@ const MainDashboardPage: React.FC = () => {
                   <Plus size={16} />
                   <span>Nuevo Usuario</span>
                 </button>
-                <button
-                  onClick={() => navigate('/auth/users')}
-                  className="px-4 py-2 border border-cyan-600 text-cyan-600 rounded-lg hover:bg-cyan-50 transition-colors flex items-center space-x-2"
-                >
-                  <Users size={16} />
-                  <span>Ir a /auth/users</span>
-                </button>
+                
               </div>
             </div>
             
@@ -545,7 +541,10 @@ const MainDashboardPage: React.FC = () => {
                 </span>
               </button>
               <button
-                onClick={() => navigate('/auth/logout')}
+                onClick={() => {
+                  logout();
+                  navigate('/auth/login', { replace: true });
+                }}
                 className="flex items-center space-x-2 px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
               >
                 <LogOut className="w-4 h-4" />

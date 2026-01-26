@@ -110,6 +110,14 @@ class UserService {
 
       const created = await apiClient.post<User>('/auth/users/', payload);
 
+      if (userData.email) {
+        try {
+          await apiClient.post('/auth/users/resend_activation/', { email: userData.email });
+        } catch (activationErr) {
+          console.warn('No se pudo enviar el correo de activacion:', activationErr);
+        }
+      }
+
       // Si se pasó un rol, intentar asignarlo vía profiles
       if (userData.role && (created as any)?.id) {
         try {
