@@ -160,9 +160,11 @@ class InventoryItemList(generics.ListCreateAPIView):
         quantity = validated_data.get('quantity', 0)
         min_quantity = validated_data.get('min_quantity', 0)
         max_quantity = validated_data.get('max_quantity', 0)
+        flooor = validated_data.get('floor', '')
         aisle = validated_data.get('aisle', '')
         shelf = validated_data.get('shelf', '')
         bin = validated_data.get('bin', '')
+        columnn = validated_data.get('column', '')
         
         # Verificar que tenemos producto y ubicación
         if not product:
@@ -188,9 +190,11 @@ class InventoryItemList(generics.ListCreateAPIView):
             quantity=quantity,
             min_quantity=min_quantity,
             max_quantity=max_quantity,
+            flooor=flooor,
             aisle=aisle,
             shelf=shelf,
-            bin=bin
+            bin=bin,
+            columnn=columnn,
         )
         
         return inventory_item
@@ -739,7 +743,7 @@ class InventoryProductLocationView(BaseInventoryAPIView):
         'location__name', 'location__code',
         'aisle', 'shelf', 'bin'
     ]
-    ordering_fields = ['product__name', 'location__name', 'aisle', 'shelf', 'bin', 'quantity']
+    ordering_fields = ['product__name', 'location__name', 'flooor', 'aisle', 'shelf', 'bin', 'columnn', 'quantity']
     ordering = ['location__name', 'aisle', 'shelf', 'bin']
     
     def get_serializer_class(self):
@@ -753,7 +757,7 @@ class InventoryProductLocationView(BaseInventoryAPIView):
             'product', 'location'
         ).filter(
             active=True
-        ).order_by('location__name', 'aisle', 'shelf', 'bin')
+        ).order_by('location__name', 'flooor', 'aisle', 'shelf', 'bin', 'columnn')
     
     def get(self, request):
         """

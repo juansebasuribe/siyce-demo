@@ -39,8 +39,8 @@ class InventoryItemSerializer(serializers.ModelSerializer):
         model = InventoryItem
         fields = [
             'id', 'product', 'product_details', 'location', 'location_details',
-            'quantity', 'min_quantity', 'max_quantity', 'aisle', 'shelf', 'bin',
-            'last_restocked', 'needs_restock', 'overstock', 'bar_code',
+            'quantity', 'min_quantity', 'max_quantity', 'flooor', 'aisle', 'shelf', 'bin',
+            'columnn', 'last_restocked', 'needs_restock', 'overstock', 'bar_code',
             'active', 'creation_date', 'update_date', 'created_by', 'created_by_details',
             'updated_by', 'updated_by_details', 'user_modification', 'modification_date', 'changes'
         ]
@@ -315,6 +315,13 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
     to_location_code = serializers.CharField(write_only=True, required=False)
     
     # ✅ NUEVOS CAMPOS para ubicación específica
+    flooor = serializers.CharField(
+        write_only=True, 
+        required=False, 
+        allow_blank=True,
+        max_length=50,
+        help_text="Piso donde se ubicará el producto"
+    )
     aisle = serializers.CharField(
         write_only=True, 
         required=False, 
@@ -334,14 +341,21 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
         required=False, 
         allow_blank=True,
         max_length=50,
-        help_text="Contenedor donde se ubicará el producto"
+        help_text="Fila del contenedor donde se ubicará el producto"
+    )
+    columnn = serializers.CharField(
+        write_only=True, 
+        required=False, 
+        allow_blank=True,
+        max_length=50,
+        help_text="Columna del contenedor donde se ubicará el producto"
     )
     
     class Meta:
         model = InventoryMovement
         fields = [
             'id', 'movement_type', 'quantity', 'product_barcode', 'to_location_code',
-            'aisle', 'shelf', 'bin',  # ✅ Campos de ubicación
+            'flooor', 'aisle', 'shelf', 'bin', 'columnn',  # ✅ Campos de ubicación
             'reference_number', 'notes', 'creation_date'
         ]
         read_only_fields = ['id', 'creation_date']
@@ -378,10 +392,10 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
                 })
         
         # ✅ Validar que si se proporciona alguno de aisle/shelf/bin, se proporcione to_location_code
-        has_location_details = any([data.get('aisle'), data.get('shelf'), data.get('bin')])
+        has_location_details = any([data.get('flooor'), data.get('aisle'), data.get('shelf'), data.get('bin'), data.get('columnn')])
         if has_location_details and not to_location_code:
             raise serializers.ValidationError({
-                "to_location_code": "Debe proporcionar una ubicación destino cuando especifica detalles de ubicación (aisle/shelf/bin)"
+                "to_location_code": "Debe proporcionar una ubicación destino cuando especifica detalles de ubicación (flooor/aisle/shelf/bin/columnn)"
             })
         
         if quantity <= 0:
@@ -400,9 +414,11 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             # Extraer datos específicos para escritura
             product_barcode = validated_data.pop('product_barcode', None)
             to_location_code = validated_data.pop('to_location_code', None)
+            flooor = validated_data.pop('flooor', '')
             aisle = validated_data.pop('aisle', '')
             shelf = validated_data.pop('shelf', '')
             bin = validated_data.pop('bin', '')
+            columnn = validated_data.pop('columnn', '')
             
             # Obtener objetos relacionados
             product = validated_data.pop('_product', None)
@@ -433,7 +449,7 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             
             # ✅ ACTUALIZAR la ubicación específica si se proporcionó
             if to_location and (aisle or shelf or bin):
-                self._update_inventory_location(product, to_location, aisle, shelf, bin, user)
+                self._update_inventory_location(product, to_location, flooor, aisle, shelf, bin, columnn, user)
             
             return movement
             
@@ -441,7 +457,7 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             #print(f"❌ Error en serializer create: {str(e)}")
             raise serializers.ValidationError({"detail": f"Error creando movimiento: {str(e)}"})
     
-    def _update_inventory_location(self, product, location, aisle, shelf, bin, user):
+    def _update_inventory_location(self, product, location, flooor, aisle, shelf, bin, columnn, user):
         """
         Actualizar los detalles de ubicación específica en el InventoryItem
         """
@@ -454,9 +470,11 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
                 location=location,
                 defaults={
                     'quantity': 0,  # Se actualizará con el movimiento
+                    'flooor': flooor,
                     'aisle': aisle,
                     'shelf': shelf,
                     'bin': bin,
+                    'columnn': columnn,
                     'created_by': user
                 }
             )
@@ -465,6 +483,10 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
             if not created:
                 update_fields = []
                 
+                if flooor and inventory_item.aisle != flooor:
+                    inventory_item.flooor = flooor
+                    update_fields.append('flooor')
+                    
                 if aisle and inventory_item.aisle != aisle:
                     inventory_item.aisle = aisle
                     update_fields.append('aisle')
@@ -477,10 +499,14 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
                     inventory_item.bin = bin
                     update_fields.append('bin')
                 
+                if columnn and inventory_item.columnn != columnn:
+                    inventory_item.columnn = columnn
+                    update_fields.append('columnn')
+                
                 if update_fields:
                     inventory_item.user_modification = user
                     inventory_item.save(update_fields=update_fields)
-                    print(f"✅ Ubicación actualizada: Aisle={aisle}, Shelf={shelf}, Bin={bin}")
+                    print(f"✅ Ubicación actualizada: Floor={flooor} Aisle={aisle}, Shelf={shelf}, Bin={bin}, Columna={columnn}")
             
             #print(f"✅ Ubicación configurada para {product.name} en {location.name}")
             
@@ -576,7 +602,7 @@ class InventoryProductLocationSerializer(serializers.ModelSerializer):
             'id',
             'product', 'product_name', 'product_barcode',
             'location', 'location_name', 'location_code',
-            'aisle', 'shelf', 'bin', 'quantity',
+            'flooor', 'aisle', 'shelf', 'bin', 'columnn', 'quantity',
             'min_quantity', 'max_quantity', 'overstock',
             'last_restocked', 'creation_date', 'update_date'
         ]
