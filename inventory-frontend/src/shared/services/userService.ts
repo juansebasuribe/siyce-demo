@@ -110,6 +110,16 @@ class UserService {
 
       const created = await apiClient.post<User>('/auth/users/', payload);
 
+      // Intentar enviar correo de activacion si aplica (best-effort)
+      if (userData.email) {
+        try {
+          await apiClient.post('/auth/users/resend_activation/', { email: userData.email });
+        } catch (activationErr) {
+          console.warn('No se pudo enviar el correo de activacion:', activationErr);
+        }
+      }
+
+
       // Si se pasó un rol, intentar asignarlo vía profiles
       if (userData.role && (created as any)?.id) {
         try {
@@ -126,12 +136,23 @@ class UserService {
     } catch (error: any) {
       console.error('❌ Error creating user:', error.response || error);
       const data = error.response?.data;
+      const details = error?.details;
       // Mensajes comunes de Djoser
-      if (data?.password?.length) throw new Error(data.password[0]);
-      if (data?.re_password?.length) throw new Error(data.re_password[0]);
-      if (data?.email?.length) throw new Error(data.email[0]);
-      if (data?.username?.length) throw new Error(data.username[0]);
-      throw new Error(data?.message || 'Error al crear usuario');
+      const source = details || data;
+      if (source?.password?.length) throw new Error(source.password[0]);
+      if (source?.re_password?.length) throw new Error(source.re_password[0]);
+      if (source?.email?.length) throw new Error(source.email[0]);
+      if (source?.username?.length) throw new Error(source.username[0]);
+      if (source?.phone_number?.length) throw new Error(source.phone_number[0]);
+      if (source?.detail) throw new Error(source.detail);
+      if (source?.non_field_errors?.length) throw new Error(source.non_field_errors[0]);
+      if (source && typeof source === 'object') {
+        const firstKey = Object.keys(source)[0];
+        if (firstKey && Array.isArray(source[firstKey]) && source[firstKey][0]) {
+          throw new Error(source[firstKey][0]);
+        }
+      }
+      throw new Error(source?.message || 'Error al crear usuario');
     }
   }
 

@@ -31,7 +31,7 @@ class CustomUserSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = CustomUser
-        fields = ('id', 'username', 'name', 'email', 'first_name', 'last_name', 'phone_number')
+        fields = ('id', 'username', 'name', 'email', 'first_name', 'last_name', 'phone_number', 'is_active')
     
     def validate_email(self, value):
         """
