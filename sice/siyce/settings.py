@@ -15,7 +15,7 @@ ENVIRONMENT = env("ENVIRONMENT", default="development")
 
 
 SECRET_KEY = env('SECRET_KEY')
-DEBUG = env('DEBUG', default=False)
+DEBUG = env('DEBUG', default=True)
 DOMAIN = env('DOMAIN')
 
 ALLOWED_HOSTS = [

@@ -291,6 +291,13 @@ class InventoryItemBase(BaseModel, AuditModel):
         help_text=_("Cantidad máxima permitida en esta ubicación")
     )
     
+    flooor = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name=_("Piso"),
+        help_text=_("Piso o Escalera donde se encuentra el producto")
+    )
+    
     aisle = models.CharField(
         max_length=50,
         blank=True,
@@ -312,12 +319,21 @@ class InventoryItemBase(BaseModel, AuditModel):
         help_text=_("Contenedor donde se encuentra el producto")
     )
     
+    columnn = models.CharField(
+        max_length=50,
+        blank=True,
+        verbose_name=_("Columna"),
+        help_text=_("Columna donde se encuentra el producto")
+    )
+    
     last_restocked = models.DateTimeField(
         null=True,
         blank=True,
         verbose_name=_("Último reabastecimiento"),
         help_text=_("Fecha y hora del último reabastecimiento")
     )
+    
+    
     
     class Meta:
         abstract = True
