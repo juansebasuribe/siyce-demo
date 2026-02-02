@@ -1,4 +1,4 @@
-// src/pages/LoginPage.tsx
+﻿// src/pages/LoginPage.tsx
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LoginForm } from '../features/auth/components/LoginForm';
@@ -41,14 +41,14 @@ export const LoginPage: React.FC = () => {
         break;
       case 'supervisor':
       case 'manager':
-        navigate('/admin', { replace: true });
+        navigate('/panel', { replace: true });
         break;
       case 'editor':
       case 'operator':
-        navigate('/admin', { replace: true });
+        navigate('/panel', { replace: true });
         break;
       default:
-        navigate('/admin', { replace: true });
+        navigate('/panel', { replace: true });
     }
   };
 

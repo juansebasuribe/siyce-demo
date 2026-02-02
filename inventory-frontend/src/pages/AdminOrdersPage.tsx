@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -356,7 +356,7 @@ const AdminOrdersPage = () => {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => navigate('/admin')}
+                onClick={() => navigate('/panel')}
                 className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -380,7 +380,7 @@ const AdminOrdersPage = () => {
                 <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
               </button>
               <button
-                onClick={() => navigate('/admin')}
+                onClick={() => navigate('/panel')}
                 className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
                 title="Ir al inicio"
               >
@@ -633,3 +633,4 @@ const AdminOrdersPage = () => {
 };
 
 export default AdminOrdersPage;
+

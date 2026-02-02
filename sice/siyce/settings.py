@@ -176,20 +176,23 @@ CORS_ORIGIN_WHITELIST = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
     "http://72.61.6.173:8000",
+    "http://localhost:5173",
 ]
 
 CORS_ALLOWED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
     "http://72.61.6.173:8000",
-    "http://72.61.6.173:8000"
+    "http://72.61.6.173:8000",
+    "http://localhost:5173"
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     "http://comercializadoratita.com",
     "http://www.comercializadoratita.com",
     "http://72.61.6.173:8000",
-    "http://72.61.6.173:8000"
+    "http://72.61.6.173:8000",
+    "http://localhost:5173"
 ]
 
 PASSWORD_HASHERS = [

@@ -1,4 +1,4 @@
-// src/shared/components/routing/AppRoutes.tsx
+﻿// src/shared/components/routing/AppRoutes.tsx
 import React from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { 
@@ -53,7 +53,6 @@ export const AppRoutes: React.FC = () => {
           RUTAS PÚBLICAS
       ======================== */}
       
-      {/* Página de inicio pública */}
       <Route path="/" element={<HomePage />} />
       
       {/* Rutas de autenticación */}
@@ -190,7 +189,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Panel Administrativo Completo - Solo administradores */}
       <Route 
-        path="/admin" 
+        path="/panel" 
         element={
           <AdminRoute>
             <MainDashboardPage />
@@ -200,7 +199,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Gestión de Órdenes del Administrador - Solo administradores */}
       <Route 
-        path="/admin/orders" 
+        path="/panel/orders" 
         element={
           <AdminRoute>
             <AdminOrdersPage />
@@ -210,7 +209,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Gestión de Categorías del Administrador - Solo administradores */}
       <Route 
-        path="/admin/categories" 
+        path="/panel/categories" 
         element={
           <AdminRoute>
             <AdminCategoriesPage />
@@ -220,7 +219,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Gestión de Inventario del Administrador - Solo administradores */}
       <Route 
-        path="/admin/inventory" 
+        path="/panel/inventory" 
         element={
           <AdminRoute>
             <AdminInventoryPage />
@@ -230,7 +229,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Gestión de Productos del Administrador - Solo administradores */}
       <Route 
-        path="/admin/products" 
+        path="/panel/products" 
         element={
           <AdminRoute>
             <AdminProductsPage />
@@ -239,7 +238,7 @@ export const AppRoutes: React.FC = () => {
       />
 
       <Route 
-        path="/admin/users" 
+        path="/panel/users" 
         element={
           <AdminRoute>
             <AdminUsersPage />
@@ -355,3 +354,4 @@ export const AppRoutes: React.FC = () => {
 };
 
 export default AppRoutes;
+

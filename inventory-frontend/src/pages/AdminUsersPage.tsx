@@ -1,4 +1,4 @@
-// src/pages/AdminUsersPage.tsx
+﻿// src/pages/panelUsersPage.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -224,7 +224,7 @@ const AdminUsersPage = () => {
               <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 <button
                   type="button"
-                  onClick={() => navigate('/admin')}
+                  onClick={() => navigate('/panel')}
                   className="inline-flex items-center gap-1 transition-colors hover:text-gray-900"
                 >
                   <Home className="h-4 w-4" />
@@ -609,6 +609,7 @@ const EditDrawer = ({ state, setState, onClose, onSubmit, saving }: EditDrawerPr
 };
 
 export default AdminUsersPage;
+
 
 
 

@@ -1,4 +1,4 @@
-// src/pages/AdminInventoryPage.tsx
+﻿// src/pages/panelInventoryPage.tsx
 
 import React, { useState, useEffect, useCallback } from 'react';
 import {
@@ -869,7 +869,7 @@ export const AdminInventoryPage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
               <button
                 type="button"
-                onClick={() => navigate('/admin')}
+                onClick={() => navigate('/panel')}
                 className="inline-flex items-center gap-1 transition-colors hover:text-gray-900"
               >
                 <Home className="h-4 w-4" />
@@ -920,6 +920,15 @@ export const AdminInventoryPage: React.FC = () => {
             >
               <ArrowUpCircle className="h-4 w-4" />
               Nueva Salida
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenMovementModal('transfer')}
+              disabled={isModalTransitioning}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors ${COLORS.warning} disabled:opacity-50 disabled:cursor-not-allowed`}
+            >
+              <Warehouse className="h-4 w-4" />
+              Nueva Transferencia
             </button>
           </div>
         </div>
@@ -1148,6 +1157,16 @@ export const AdminInventoryPage: React.FC = () => {
                             >
                               Salida
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenMovementModal('transfer', item)}
+                              disabled={isModalTransitioning}
+                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${COLORS.warning} disabled:opacity-50 disabled:cursor-not-allowed`}
+                              title="Transferencia"
+                            >
+                              Transferencia
+                            </button>
+
                           </div>
                         </td>
                       </tr>
@@ -1210,3 +1229,4 @@ export const AdminInventoryPage: React.FC = () => {
 };
 
 export default AdminInventoryPage;
+
