@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AlertTriangle, LogOut, Package, ShoppingCart, X } from 'lucide-react';
+import { LogOut, ShoppingCart, X } from 'lucide-react';
 import AdminTopNav from '../shared/components/layout/AdminTopNav';
 import { useAuth } from '../shared/stores';
 import { inventoryService } from '../features/products/services/inventoryService';
