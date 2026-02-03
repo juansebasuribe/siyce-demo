@@ -5,11 +5,12 @@ from decimal import Decimal
 def calculate_price_by_role(product, user):
     """
     Calcula el precio del producto según el rol del usuario.
-    - seller_tt: 20% de descuento automático
+    - seller_tt: este precio lo pune el superusuario o manager
     - seller_executive: puede modificar precios manualmente
     - otros: precio retail normal
     """
     retail_price = product.retail_price
+    wholesale_price = product.wholesale_price
     
     if not user or not user.is_authenticated:
         return retail_price
@@ -20,11 +21,10 @@ def calculate_price_by_role(product, user):
     if user_role == 'seller_tt':
         cost_price = getattr(product, 'primary_cost_price', None) or getattr(product, 'cost_price', None)
         if not cost_price:
-            cost_price = retail_price
+            cost_price = wholesale_price
         if not cost_price:
-            return retail_price
-        tat_price = Decimal(cost_price) * Decimal('1.20')
-        #print(f"✅ Aplicando costo + 20% para seller T&T: {cost_price} -> {tat_price}")
+            return wholesale_price
+        tat_price = Decimal(wholesale_price)
         return tat_price
     
     if user_role in ('seller', 'seller_executive'):
@@ -33,8 +33,7 @@ def calculate_price_by_role(product, user):
             cost_price = retail_price
         if not cost_price:
             return retail_price
-        seller_price = Decimal(cost_price) * Decimal('1.40')
-        #print(f"✅ Aplicando costo + 40% para seller: {cost_price} -> {seller_price}")
+        seller_price = Decimal(retail_price)
         return seller_price
     
     # Para otros roles, precio retail normal

@@ -168,14 +168,25 @@ class ProductBase(BaseModel, AuditModel):
         max_digits=10,
         decimal_places=2,
         verbose_name=_("Precio de venta"),
-        help_text=_("Precio de venta del producto")
+        help_text=_("Precio de venta del producto"),
+        validators=[MinValueValidator(0)]
+    )
+    
+    wholesale_price = models.DecimalField(
+        default=0,
+        max_digits=10,
+        decimal_places=2,
+        verbose_name=_("Precio de venta T&T"),
+        help_text=_("Precio de venta del producto a T&T"),
+        validators=[MinValueValidator(0)]
     )
     
     cost_price = models.DecimalField(
         max_digits=10,
         decimal_places=2,
         verbose_name=_("Precio de costo"),
-        help_text=_("Costo de adquisición del producto")
+        help_text=_("Costo de adquisición del producto"),
+        validators=[MinValueValidator(0)]
     )
 
     category = models.ForeignKey(
@@ -233,10 +244,9 @@ class ProductBase(BaseModel, AuditModel):
     
     @property
     def needs_restock(self):
-        """Verifica si el stock total está por debajo del mínimo general"""
-        # Esta propiedad ahora se calcula basándose en los InventoryItems
-        # Se considera que necesita reabastecimiento si al menos una ubicación necesita reabastecimiento
-        from apps.inventory.models import InventoryItem
+        """Usar get_model para evitar importación circular"""
+        from django.apps import apps
+        InventoryItem = apps.get_model('inventory', 'InventoryItem')
         return InventoryItem.objects.filter(
             product=self,
             quantity__lte=F('min_quantity')

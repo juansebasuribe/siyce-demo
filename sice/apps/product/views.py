@@ -45,19 +45,18 @@ class ProductListSimple(APIView):
         return ProductSimpleSerializer
 
     def get_queryset(self):
-        """Obtener el queryset base con las relaciones necesarias"""
         queryset = Product.objects.filter(active=True)
         
-        # Precargar relaciones comunes
-        queryset = queryset.select_related('category', 'provider')
-        
-        # Si el usuario es supervisor o administrador, precargar más relaciones
-        if self.get_serializer_class() == ProductSerializer:
-            queryset = queryset.prefetch_related(
-                'provider_relationships__provider',
-                'additional_images'
-            )
-            
+        # Mejorar con prefetch optimizado
+        queryset = queryset.select_related(
+            'category', 
+            'provider'
+        ).prefetch_related(
+            Prefetch('additional_images', 
+                    queryset=ProductImage.objects.filter(is_active=True).order_by('order')),
+            Prefetch('provider_relationships',
+                    queryset=ProductProviderRelationship.objects.select_related('provider'))
+        )
         return queryset
 
     def filter_queryset(self, queryset):

@@ -151,6 +151,11 @@ class ProductSerializer(serializers.ModelSerializer):
         decimal_places=2, 
         coerce_to_string=False
     )
+    wholesale_price = serializers.DecimalField(
+        max_digits=10, 
+        decimal_places=2, 
+        coerce_to_string=False
+    )
     cost_price = serializers.DecimalField(
         max_digits=10, 
         decimal_places=2, 
@@ -171,7 +176,7 @@ class ProductSerializer(serializers.ModelSerializer):
     class Meta:
         model = Product
         fields = [
-            'id', 'name', 'description', 'bar_code', 'retail_price', 
+            'id', 'name', 'description', 'bar_code', 'retail_price', 'wholesale_price',
             'current_price', 'cost_price', 'main_image', 'category', 'category_name', 
             'provider', 'active', 'creation_date', 'update_date', 'total_stock', 'stock_by_location',
             'in_stock', 'needs_restock', 'provider_relationships', 'primary_provider',
@@ -181,12 +186,11 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['creation_date', 'update_date', 'active']
     
-    # ✅ NUEVOS MÉTODOS PARA PRECIOS POR ROL
     def get_current_price(self, obj):
         """Obtiene el precio actual según el rol del usuario"""
         request = self.context.get('request')
         if request and request.user.is_authenticated:
-            return PriceService.calculate_price_for_user(obj, request.user)
+            return calculate_price_by_role(obj, request.user)
         return obj.retail_price
     
     def get_can_modify_price(self, obj):
