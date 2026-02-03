@@ -310,7 +310,7 @@ export const LocationManager: React.FC = () => {
                     <input
                       type="text"
                       value={formData.code}
-                      onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
                       placeholder="LOC001"
                       className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all ${
                         errors.code && !editingId
@@ -337,7 +337,7 @@ export const LocationManager: React.FC = () => {
                     <input
                       type="text"
                       value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
                       placeholder="Almacén Principal"
                       className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all ${
                         errors.name
@@ -424,7 +424,7 @@ export const LocationManager: React.FC = () => {
                     <input
                       type="text"
                       value={formData.contact_person}
-                      onChange={(e) => setFormData({ ...formData, contact_person: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, contact_person: e.target.value.toUpperCase() })}
                       placeholder="Nombre completo"
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 hover:border-blue-300 transition-all"
                       disabled={loading}
@@ -439,7 +439,7 @@ export const LocationManager: React.FC = () => {
                     <input
                       type="tel"
                       value={formData.contact_phone}
-                      onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value.toUpperCase() })}
                       placeholder="+56 9 1234 5678"
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 hover:border-blue-300 transition-all"
                       disabled={loading}
@@ -454,7 +454,7 @@ export const LocationManager: React.FC = () => {
                     <input
                       type="email"
                       value={formData.contact_email}
-                      onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, contact_email: e.target.value.toUpperCase() })}
                       placeholder="contacto@ejemplo.com"
                       className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 hover:border-blue-300 transition-all"
                       disabled={loading}
@@ -470,7 +470,7 @@ export const LocationManager: React.FC = () => {
                   <input
                     type="text"
                     value={formData.address}
-                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value.toUpperCase() })}
                     placeholder="Calle, número, comuna, ciudad"
                     className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 hover:border-blue-300 transition-all"
                     disabled={loading}
@@ -486,7 +486,7 @@ export const LocationManager: React.FC = () => {
                 </h4>
                 <textarea
                   value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value.toUpperCase() })}
                   placeholder="Información adicional, instrucciones especiales, etc..."
                   rows={4}
                   className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 hover:border-blue-300 transition-all resize-none"

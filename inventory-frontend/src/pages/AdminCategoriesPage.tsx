@@ -5,6 +5,7 @@ import { Plus, Trash2, Edit, RefreshCw, FolderPlus, ArrowLeft, Home } from 'luci
 import { useNavigate } from 'react-router-dom';
 import { categoryService } from '../shared/services/categoryService';
 import type { Category } from '../shared/types/product.types';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 export const AdminCategoriesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -148,32 +149,19 @@ export const AdminCategoriesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 admin-shell">
+      <AdminTopNav />
       {/* Header con navegación */}
       <div className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/panel')}
-                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <ArrowLeft className="w-5 h-5" />
-                <span className="font-medium">Volver al Dashboard</span>
-              </button>
               <div className="h-8 w-px bg-gray-300"></div>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Gestión de Categorías</h1>
                 <p className="text-sm text-gray-600">Administra las categorías de productos</p>
               </div>
             </div>
-            <button
-              onClick={() => navigate('/panel')}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Ir al inicio"
-            >
-              <Home className="w-6 h-6" />
-            </button>
           </div>
         </div>
       </div>
@@ -363,7 +351,7 @@ export const AdminCategoriesPage: React.FC = () => {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
                   className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 ${
                     errors.name ? 'border-red-300' : 'border-gray-300'
                   }`}
@@ -450,7 +438,7 @@ export const AdminCategoriesPage: React.FC = () => {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
                   className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 ${
                     errors.name ? 'border-red-300' : 'border-gray-300'
                   }`}

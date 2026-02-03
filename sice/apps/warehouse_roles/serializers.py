@@ -54,6 +54,24 @@ class WarehouseAssignmentSerializer(serializers.ModelSerializer):
         return data
     
     def create(self, validated_data):
+        user = validated_data['user']
+        warehouse = validated_data['warehouse']
+        role = validated_data['role']
+
+        existing = WarehouseAssignment.objects.filter(
+            user=user,
+            warehouse=warehouse,
+            role=role,
+            is_active=False
+        ).first()
+
+        if existing:
+            existing.is_active = True
+            existing.assigned_by = self.context['request'].user
+            existing.save(update_fields=['is_active', 'assigned_by'])
+            return existing
+
         validated_data['assigned_by'] = self.context['request'].user
         return super().create(validated_data)
+
     

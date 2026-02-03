@@ -73,6 +73,7 @@ export interface RequestConfig {
   cache?: boolean;
   cacheTTL?: number;
   data?: any;
+  responseType?: 'arraybuffer' | 'blob' | 'document' | 'json' | 'text' | 'stream';
 }
 
 // ========================

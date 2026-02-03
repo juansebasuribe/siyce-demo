@@ -125,7 +125,9 @@ class UserDetailAPIView(APIView):
                 {'error': 'Usuario no encontrado'}, 
                 status=status.HTTP_404_NOT_FOUND
             )
-        user.delete()
+        # Soft delete: desactivar usuario para evitar conflictos con relaciones protegidas
+        user.is_active = False
+        user.save(update_fields=['is_active'])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

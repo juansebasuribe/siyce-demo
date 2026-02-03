@@ -6,7 +6,8 @@ import {
   Package, 
   AlertCircle,
   FileText,
-  ShoppingBag
+  ShoppingBag,
+  LogOut
 } from 'lucide-react';
 import { useAuth } from '../shared/stores';
 import warehouseService, { type WarehouseAssignment } from '../shared/services/warehouseService';
@@ -20,8 +21,14 @@ const ProductList = lazy(() => import('../features/products/components/ProductLi
 // SELLER DASHBOARD PAGE
 // ========================
 const SellerDashboardPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+
+  const canBypassWarehouse = !!(
+    user?.is_superuser ||
+    user?.is_staff ||
+    ['manager', 'supervisor', 'editor'].includes(user?.profile?.role || '')
+  );
   
   // State
   const [activeSection, setActiveSection] = useState<string>('products');
@@ -69,6 +76,11 @@ const SellerDashboardPage: React.FC = () => {
       console.error('Error al cargar contador del carrito:', error);
       setCartItemCount(0);
     }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/auth/login', { replace: true });
   };
 
   // ========================
@@ -141,7 +153,7 @@ const SellerDashboardPage: React.FC = () => {
   }
 
   // Warning si no tiene bodegas asignadas
-  if (warehouseAssignments.length === 0) {
+  if (warehouseAssignments.length === 0 && !canBypassWarehouse) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="bg-yellow-50 border-l-4 border-yellow-400 p-8 rounded-lg max-w-md">
@@ -166,7 +178,7 @@ const SellerDashboardPage: React.FC = () => {
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center space-x-4">
               <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
                 <Package className="w-6 h-6 text-white" />
@@ -177,9 +189,9 @@ const SellerDashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center space-x-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:space-x-6">
               {/* Navigation Tabs */}
-              <div className="flex items-center space-x-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setActiveSection('products')}
                   className={`px-4 py-2 rounded-lg transition-colors flex items-center space-x-2 ${
@@ -204,10 +216,18 @@ const SellerDashboardPage: React.FC = () => {
                 </button>
               </div>
 
-              <div className="text-right">
+              <div className="text-left sm:text-right">
                 <p className="text-sm font-medium text-gray-900">{user?.username}</p>
                 <p className="text-xs text-gray-600">Vendedor</p>
               </div>
+              <button
+                onClick={handleLogout}
+                className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors flex items-center space-x-2 w-fit"
+                title="Cerrar sesion"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Salir</span>
+              </button>
             </div>
           </div>
         </div>

@@ -55,7 +55,7 @@ export const UserList: React.FC<UserListProps> = ({
   const handleDelete = async (userId: number) => {
     try {
       await userService.deleteUser(userId);
-      setUsers(users.filter((u) => u.id !== userId));
+      setUsers(prev => prev.map(u => (u.id === userId ? { ...u, is_active: false } : u)));
     } catch (err) {
       console.error('Error deleting user:', err);
       alert('Error al eliminar el usuario');

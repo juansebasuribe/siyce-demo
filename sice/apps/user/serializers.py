@@ -28,10 +28,11 @@ class UserCreateSerializer(UserCreateSerializer):
 
 class CustomUserSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
+    role = serializers.CharField(source='profile.role', read_only=True)
     
     class Meta:
         model = CustomUser
-        fields = ('id', 'username', 'name', 'email', 'first_name', 'last_name', 'phone_number')
+        fields = ('id', 'username', 'name', 'email', 'first_name', 'last_name', 'phone_number', 'is_active', 'role')
     
     def validate_email(self, value):
         """
