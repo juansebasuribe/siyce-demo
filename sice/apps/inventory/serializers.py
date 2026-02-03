@@ -357,7 +357,7 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
         model = InventoryMovement
         fields = [
             'id', 'movement_type', 'quantity', 'product_barcode', 'to_location_code',
-            'flooor', 'aisle', 'shelf', 'bin', 'columnn',  # ✅ Campos de ubicación
+            'from_location_code', 'flooor', 'aisle', 'shelf', 'bin', 'columnn',  # ✅ Campos de ubicación
             'reference_number', 'notes', 'creation_date'
         ]
         read_only_fields = ['id', 'creation_date']

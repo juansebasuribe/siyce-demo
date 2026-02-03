@@ -38,9 +38,11 @@ interface BackendInventoryItem {
   max_quantity?: number | string | null;
   minimum_stock?: number | string | null;
   maximum_stock?: number | string | null;
+  flooor?: string | null;
   aisle?: string | null;
   shelf?: string | null;
   bin?: string | null;
+  columnn?: string | null;
   needs_restock?: boolean;
   overstock?: boolean;
   last_restocked: string | null;
@@ -67,9 +69,11 @@ interface InventoryItem {
   creation_date: string;
   update_date: string;
   // Campos adicionales del backend
+  flooor?: string;
   aisle?: string;
   shelf?: string;
   bin?: string;
+  columnn?: string;
   needs_restock?: boolean;
   overstock?: boolean;
 }
@@ -158,6 +162,7 @@ interface MovementFilter {
   product_code?: string;
   date_from?: string;
   date_to?: string;
+  ordering?: string;
   page?: number;
   page_size?: number;
 }
@@ -274,9 +279,11 @@ function transformBackendItem(backendItem: BackendInventoryItem): InventoryItem 
     creation_date: backendItem.creation_date,
     update_date: backendItem.update_date,
     // Campos adicionales
+    flooor: pickFirstString(backendItem.flooor),
     aisle,
     shelf,
     bin,
+    columnn: pickFirstString(backendItem.columnn),
     needs_restock: backendItem.needs_restock,
     overstock: backendItem.overstock,
   };
@@ -380,9 +387,11 @@ export class InventoryService {
     quantity?: number;
     min_quantity?: number;
     max_quantity?: number;
+    flooor?: string;
     aisle?: string;
     shelf?: string;
     bin?: string;
+    columnn?: string;
   }): Promise<InventoryItem> {
     try {
       
@@ -400,9 +409,11 @@ export class InventoryService {
         quantity: updateData.quantity ?? currentItem.quantity ?? 0,
         min_quantity: updateData.min_quantity ?? currentItem.min_quantity ?? null,
         max_quantity: updateData.max_quantity ?? currentItem.max_quantity ?? null,
+        flooor: updateData.flooor ?? currentItem.flooor ?? null,
         aisle: updateData.aisle ?? currentItem.aisle ?? null,
         shelf: updateData.shelf ?? currentItem.shelf ?? null,
         bin: updateData.bin ?? currentItem.bin ?? null,
+        columnn: updateData.columnn ?? currentItem.columnn ?? null,
       };
       
       
@@ -451,9 +462,11 @@ export class InventoryService {
     from_location_code?: string;
     reference_number?: string;
     notes?: string;
+    flooor?: string;
     aisle?: string;
     shelf?: string;
     bin?: string;
+    columnn?: string;
   }): Promise<InventoryMovement> {
     try {
       
@@ -563,6 +576,7 @@ export class InventoryService {
       if (filters.product_code) params.append('product_code', filters.product_code);
       if (filters.date_from) params.append('date_from', filters.date_from);
       if (filters.date_to) params.append('date_to', filters.date_to);
+      if (filters.ordering) params.append('ordering', filters.ordering);
       if (filters.page) params.append('page', filters.page.toString());
       if (filters.page_size) params.append('page_size', filters.page_size.toString());
 

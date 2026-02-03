@@ -3,6 +3,7 @@ from django.db import models
 from django.db.models import F
 from django.db.models import Q
 from django_filters.rest_framework import DjangoFilterBackend
+from django.utils.dateparse import parse_date
 from django.shortcuts import get_object_or_404
 from rest_framework import generics
 from rest_framework import serializers
@@ -337,7 +338,7 @@ class InventoryMovementList(BaseInventoryAPIView):
         'reference_number', 'movement_code', 'notes',
         'from_location__code', 'to_location__code'
     ]
-    ordering_fields = ['creation_date', 'update_date', 'quantity']
+    ordering_fields = ['creation_date', 'update_date', 'quantity', 'movement_type', 'from_location__name']
     ordering = ['-creation_date']
     
     def get_queryset(self):
@@ -375,6 +376,18 @@ class InventoryMovementList(BaseInventoryAPIView):
         try:
             # Obtener queryset base
             movements = InventoryMovementRepository.get_all_movements()
+
+            # Filtro por rango de fechas (creation_date)
+            date_from = request.query_params.get('date_from')
+            date_to = request.query_params.get('date_to')
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from:
+                    movements = movements.filter(creation_date__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to:
+                    movements = movements.filter(creation_date__date__lte=parsed_to)
             
             # Aplicar filtros
             for backend in list(self.filter_backends):
@@ -479,7 +492,7 @@ class InventoryMovementByProduct(BaseInventoryAPIView):
     # Configuración de filtros específicos para esta vista
     filterset_fields = ['movement_type', 'barcode_scanned']
     search_fields = ['reference_number', 'movement_code', 'notes']
-    ordering_fields = ['creation_date', 'update_date', 'quantity']
+    ordering_fields = ['creation_date', 'update_date', 'quantity', 'movement_type', 'from_location__name']
     ordering = ['-creation_date']
     
     def get_serializer(self, *args, **kwargs):
@@ -523,6 +536,18 @@ class InventoryMovementByProduct(BaseInventoryAPIView):
             
             # Obtener movimientos usando el repository
             movements = InventoryMovementRepository.get_movements_by_product_barcode(code_bar)
+
+            # Filtro por rango de fechas (creation_date)
+            date_from = request.query_params.get('date_from')
+            date_to = request.query_params.get('date_to')
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from:
+                    movements = movements.filter(creation_date__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to:
+                    movements = movements.filter(creation_date__date__lte=parsed_to)
             
             # Aplicar filtros si existen
             movements = self.filter_queryset(movements)
@@ -548,7 +573,7 @@ class InventoryMovementByLocation(BaseInventoryAPIView):
         'product__name', 'product__bar_code', 
         'reference_number', 'movement_code', 'notes'
     ]
-    ordering_fields = ['creation_date', 'update_date', 'quantity']
+    ordering_fields = ['creation_date', 'update_date', 'quantity', 'movement_type', 'from_location__name']
     ordering = ['-creation_date']
     
     def get_serializer(self, *args, **kwargs):
@@ -575,6 +600,18 @@ class InventoryMovementByLocation(BaseInventoryAPIView):
             
             # Obtener movimientos usando el repository
             movements = self.get_queryset()
+
+            # Filtro por rango de fechas (creation_date)
+            date_from = request.query_params.get('date_from')
+            date_to = request.query_params.get('date_to')
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from:
+                    movements = movements.filter(creation_date__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to:
+                    movements = movements.filter(creation_date__date__lte=parsed_to)
             
             # Aplicar filtros
             movements = self.filter_queryset(movements)

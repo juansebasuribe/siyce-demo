@@ -1,8 +1,9 @@
 ﻿import React, { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
 import { flushSync } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Portal } from '../shared/components';
 import { useAuth } from '../shared/stores';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 import { 
   Package, 
   Warehouse, 
@@ -14,7 +15,6 @@ import {
   AlertTriangle,
   Plus,
   Download,
-  Menu,
   X,
   MapPin,
   LogOut
@@ -72,10 +72,11 @@ interface DashboardMetrics {
 const MainDashboardPage: React.FC = () => {
   // Estados básicos
   const navigate = useNavigate();
+  const location = useLocation();
   const { logout } = useAuth();
   const [activeSection, setActiveSection] = useState<string>('overview');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [sectionModal, setSectionModal] = useState<'locations' | 'assignments' | null>(null);
   
   // Estados de modales
   const [showCreateProductModal, setShowCreateProductModal] = useState(false);
@@ -141,6 +142,27 @@ const MainDashboardPage: React.FC = () => {
     
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const section = params.get('section');
+
+    if (section === 'locations' || section === 'assignments') {
+      setSectionModal(section);
+      setActiveSection('overview');
+      return;
+    }
+
+    setSectionModal(null);
+    if (section) {
+      setActiveSection(section);
+    }
+  }, [location.search]);
+
+  const handleCloseSectionModal = () => {
+    setSectionModal(null);
+    navigate('/panel');
+  };
 
   // Handlers memoizados
   const handleCloseEditProductModal = useCallback(() => {
@@ -513,7 +535,8 @@ const MainDashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 md:pl-64">
+      <AdminTopNav />
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-sm shadow-sm border-b border-gray-200/50 sticky top-0 z-40">
         <div className="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10">
@@ -564,176 +587,43 @@ const MainDashboardPage: React.FC = () => {
       </header>
 
       <div className="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10 py-8">
-        <div className="flex flex-col lg:flex-row lg:space-x-8">
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden mb-4 flex items-center space-x-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            <span>{sidebarOpen ? 'Cerrar' : 'Menú'}</span>
-          </button>
-
-          {/* Sidebar Navigation */}
-          <aside className={`${
-            sidebarOpen ? 'block' : 'hidden'
-          } lg:block w-full lg:w-72 flex-shrink-0 mb-8 lg:mb-0`}>
-            <nav className="bg-white/80 backdrop-blur-sm rounded-xl shadow-sm border border-gray-200/50 p-6 lg:sticky lg:top-24">
-              <div className="mb-6">
-                <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">
-                  Navegación
-                </h3>
-              </div>
-              <ul className="space-y-2">
-                {sectionsConfig.map((section) => {
-                  const IconComponent = section.icon;
-                  
-                  // Para Categorías y Órdenes, navegar a páginas dedicadas
-                  if (section.id === 'categories') {
-                    return (
-                      <li key={section.id}>
-                        <button
-                          onClick={() => {
-                            navigate('/panel/categories');
-                            setSidebarOpen(false);
-                          }}
-                          className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
-                        >
-                          <IconComponent className="w-5 h-5 mr-3 flex-shrink-0" />
-                          <div className="flex-1">
-                            <span className="block font-medium">{section.name}</span>
-                            <span className="text-xs opacity-75">{section.description}</span>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  }
-                  
-                  if (section.id === 'orders') {
-                    return (
-                      <li key={section.id}>
-                        <button
-                          onClick={() => {
-                            navigate('/panel/orders');
-                            setSidebarOpen(false);
-                          }}
-                          className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
-                        >
-                          <IconComponent className="w-5 h-5 mr-3 flex-shrink-0" />
-                          <div className="flex-1">
-                            <span className="block font-medium">{section.name}</span>
-                            <span className="text-xs opacity-75">{section.description}</span>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  }
-                  
-                  if (section.id === 'inventory') {
-                    return (
-                      <li key={section.id}>
-                        <button
-                          onClick={() => {
-                            navigate('/panel/inventory');
-                            setSidebarOpen(false);
-                          }}
-                          className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
-                        >
-                          <IconComponent className="w-5 h-5 mr-3 flex-shrink-0" />
-                          <div className="flex-1">
-                            <span className="block font-medium">{section.name}</span>
-                            <span className="text-xs opacity-75">{section.description}</span>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  }
-                  
-                  if (section.id === 'products') {
-                    return (
-                      <li key={section.id}>
-                        <button
-                          onClick={() => {
-                            navigate('/panel/products');
-                            setSidebarOpen(false);
-                          }}
-                          className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]`}
-                        >
-                          <IconComponent className="w-5 h-5 mr-3 flex-shrink-0" />
-                          <div className="flex-1">
-                            <span className="block font-medium">{section.name}</span>
-                            <span className="text-xs opacity-75">{section.description}</span>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  }
-                  
-                  // Para las demás secciones, comportamiento normal
-                  return (
-                    <li key={section.id}>
-                      <button
-                        onClick={() => {
-                          setActiveSection(section.id);
-                          setSidebarOpen(false);
-                        }}
-                        className={`w-full flex items-center px-4 py-3 text-left rounded-xl transition-all duration-200 ${
-                          activeSection === section.id
-                            ? `${section.bgColor} ${section.color} font-medium shadow-sm border border-current/20`
-                            : 'text-gray-700 hover:bg-gray-100/80 hover:scale-[1.02]'
-                        }`}
-                      >
-                        <IconComponent className="w-5 h-5 mr-3 flex-shrink-0" />
-                        <div className="flex-1">
-                          <span className="block font-medium">{section.name}</span>
-                          <span className="text-xs opacity-75">{section.description}</span>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              
-              {/* Quick Stats */}
-              <div className="mt-8 p-4 bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl border border-blue-100">
-                <h3 className="text-sm font-semibold text-gray-900 mb-4 flex items-center">
-                  <BarChart3 className="w-4 h-4 mr-2" />
-                  Métricas Rápidas
-                </h3>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Productos:</span>
-                    <span className="font-bold text-blue-600">{dashboardMetrics.totalProducts.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Categorías:</span>
-                    <span className="font-bold text-purple-600">{dashboardMetrics.totalCategories}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Proveedores:</span>
-                    <span className="font-bold text-orange-600">{dashboardMetrics.totalProviders}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Órdenes Totales:</span>
-                    <span className="font-bold text-green-600">{dashboardMetrics.totalOrders}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-600">Pendientes:</span>
-                    <span className="font-bold text-amber-600">{dashboardMetrics.pendingOrders}</span>
-                  </div>
-                </div>
-              </div>
-            </nav>
-          </aside>
-
-          {/* Main Content */}
-          <main className="flex-1 min-w-0 space-y-8 w-full">
+        <div className="flex flex-col">
+          <main className="w-full space-y-8">
             <div className="bg-white/60 backdrop-blur-sm rounded-xl border border-gray-200/50 overflow-x-hidden overflow-y-auto">
               {renderActiveSection()}
             </div>
           </main>
         </div>
       </div>
+
+      {sectionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-5xl max-h-[90vh] overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">
+                  {sectionModal === 'locations' ? 'Ubicaciones' : 'Asignaciones'}
+                </h2>
+                <p className="text-sm text-gray-500">
+                  {sectionModal === 'locations'
+                    ? 'Gestión de ubicaciones del almacén'
+                    : 'Asignar vendedores a bodegas'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCloseSectionModal}
+                className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="max-h-[calc(90vh-80px)] overflow-y-auto p-6">
+              {sectionModal === 'locations' ? <LocationManager /> : <WarehouseAssignmentManager />}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cart Sidebar */}
       <CartSidebar

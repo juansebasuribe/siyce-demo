@@ -20,6 +20,7 @@ import { userService } from '../shared/services/userService';
 import type { User, UserRole } from '../shared/types/entities';
 import { usePermissions } from '../shared/stores/authStore';
 import { UserCreateModal } from '../features/auth/components/UserCreateModal';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -216,7 +217,9 @@ const AdminUsersPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-6 py-8">
+    <div className="min-h-screen bg-gray-50 md:pl-64">
+      <AdminTopNav />
+      <div className="px-6 py-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -460,6 +463,7 @@ const AdminUsersPage = () => {
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 };

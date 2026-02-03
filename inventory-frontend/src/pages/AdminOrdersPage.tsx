@@ -16,6 +16,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { orderService } from '../features/products/services/orderService';
 import type { Order, OrderFilters, OrderStatus } from '../features/products/services/orderService';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 type StatusKey = Extract<
   OrderStatus,
@@ -350,7 +351,8 @@ const AdminOrdersPage = () => {
   const ordersEmpty = !loading && orders.length === 0;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 md:pl-64">
+      <AdminTopNav />
       <div className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">

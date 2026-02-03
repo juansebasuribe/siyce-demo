@@ -5,6 +5,7 @@ import { Plus, Trash2, Edit, RefreshCw, FolderPlus, ArrowLeft, Home } from 'luci
 import { useNavigate } from 'react-router-dom';
 import { categoryService } from '../shared/services/categoryService';
 import type { Category } from '../shared/types/product.types';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 export const AdminCategoriesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -148,7 +149,8 @@ export const AdminCategoriesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 md:pl-64">
+      <AdminTopNav />
       {/* Header con navegación */}
       <div className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-6 py-4">
