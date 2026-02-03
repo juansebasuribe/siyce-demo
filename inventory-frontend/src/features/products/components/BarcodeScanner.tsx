@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BrowserMultiFormatReader, NotFoundException } from '@zxing/library';
+import {
+  BarcodeFormat,
+  BrowserMultiFormatReader,
+  DecodeHintType,
+  NotFoundException,
+} from '@zxing/library';
 
 interface BarcodeScannerProps {
   isOpen: boolean;
@@ -56,10 +61,13 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
           setMessage('No se detectaron cámaras disponibles.');
         } else {
           setDevices(videoInputs);
+          const preferred = videoInputs.find((device) =>
+            /back|rear|environment/gi.test(device.label)
+          );
           setSelectedDeviceId((prev) =>
             prev && videoInputs.some((device) => device.deviceId === prev)
               ? prev
-              : videoInputs[0].deviceId
+              : (preferred?.deviceId ?? videoInputs[0].deviceId)
           );
           setMessage(null);
         }
@@ -84,16 +92,35 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
     }
 
     setMessage('Escaneando código...');
-    const reader = new BrowserMultiFormatReader();
+    const hints = new Map();
+    hints.set(DecodeHintType.TRY_HARDER, true);
+    hints.set(DecodeHintType.POSSIBLE_FORMATS, [
+      BarcodeFormat.QR_CODE,
+      BarcodeFormat.CODE_128,
+      BarcodeFormat.CODE_39,
+      BarcodeFormat.EAN_13,
+      BarcodeFormat.EAN_8,
+      BarcodeFormat.UPC_A,
+      BarcodeFormat.UPC_E,
+    ]);
+    const reader = new BrowserMultiFormatReader(hints, 200);
     readerRef.current = reader;
     let active = true;
 
     const startScanner = async () => {
       try {
-        await reader.decodeFromVideoDevice(
+        const constraints = {
+          video: {
+            deviceId: { exact: selectedDeviceId },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            facingMode: 'environment',
+          },
+        };
+        await (reader as any).decodeFromVideoDevice(
           selectedDeviceId,
           videoRef.current,
-          (result, error) => {
+          (result: any, error: any) => {
             if (!active) return;
             if (result) {
               active = false;
@@ -102,7 +129,8 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
               console.error('Error leyendo código de barras:', error);
               setMessage('No fue posible leer el código. Intenta nuevamente.');
             }
-          }
+          },
+          constraints
         );
       } catch (err) {
         console.error('No se pudo iniciar el escáner:', err);

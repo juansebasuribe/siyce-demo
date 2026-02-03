@@ -6,7 +6,7 @@ import {
   Package,
   Filter,
   Search,
-  ArrowLeft,
+  //ArrowLeft,
   Home,
   TrendingDown,
   AlertTriangle,
@@ -1049,14 +1049,6 @@ export const AdminInventoryPage: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors border-blue-600 text-blue-600 hover:bg-blue-50`}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver
-            </button>
             <button
               type="button"
               onClick={loadData}

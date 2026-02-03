@@ -156,26 +156,12 @@ export const AdminCategoriesPage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/panel')}
-                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <ArrowLeft className="w-5 h-5" />
-                <span className="font-medium">Volver al Dashboard</span>
-              </button>
               <div className="h-8 w-px bg-gray-300"></div>
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Gestión de Categorías</h1>
                 <p className="text-sm text-gray-600">Administra las categorías de productos</p>
               </div>
             </div>
-            <button
-              onClick={() => navigate('/panel')}
-              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-              title="Ir al inicio"
-            >
-              <Home className="w-6 h-6" />
-            </button>
           </div>
         </div>
       </div>

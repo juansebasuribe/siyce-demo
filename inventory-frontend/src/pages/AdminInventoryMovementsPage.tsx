@@ -184,14 +184,6 @@ const AdminInventoryMovementsPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate('/panel/inventory')}
-              className="inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors border-blue-600 text-blue-600 hover:bg-blue-50"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver a inventario
-            </button>
-            <button
-              type="button"
               onClick={loadMovements}
               disabled={loading}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${COLORS.secondary} disabled:opacity-50`}

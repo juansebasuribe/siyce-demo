@@ -121,7 +121,14 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
         setProvidersLoading(true);
         const response = await providerService.getProviders({ active: true, page_size: 100 });
         if (isMounted) {
-          setProviders(response.results || []);
+          let nextProviders = response.results || [];
+          const currentProviderId = product?.primary_provider?.id ?? product?.provider ?? undefined;
+          if (currentProviderId && !nextProviders.some((p) => p.id === currentProviderId)) {
+            if (product?.primary_provider) {
+              nextProviders = [product.primary_provider, ...nextProviders];
+            }
+          }
+          setProviders(nextProviders);
         }
       } catch (error) {
         console.error("Error loading providers:", error);
@@ -133,18 +140,23 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isOpen]);
+  }, [isOpen, product?.id, product?.primary_provider?.id, product?.provider]);
 
   // Cargar datos del producto
   useEffect(() => {
     if (isOpen && product) {
+      const providerId =
+        product.primary_provider?.id ??
+        product.provider ??
+        product.provider_relationships?.find((rel) => rel.is_primary)?.provider;
+
       setFormData({
         name: product.name,
         description: product.description || "",
         retail_price: product.retail_price,
         cost_price: product.cost_price,
         category: product.category,
-        provider: product.primary_provider?.id,
+        provider: providerId,
       });
 
       if (product.main_image) {
@@ -156,6 +168,45 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
       setErrors({});
     }
   }, [isOpen, product?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !product) return;
+    if (formData.provider !== undefined && formData.provider !== null) return;
+
+    let isMounted = true;
+    const fetchProductDetail = async () => {
+      try {
+        const detailed = await productService.getProductByBarCode(product.bar_code);
+        if (!isMounted || !isMountedRef.current) return;
+
+        const providerId =
+          detailed.primary_provider?.id ??
+          detailed.provider ??
+          detailed.provider_relationships?.find((rel) => rel.is_primary)?.provider;
+
+        if (providerId) {
+          setFormData((prev) => ({
+            ...prev,
+            provider: prev.provider ?? providerId,
+          }));
+        }
+
+        if (detailed.primary_provider?.id) {
+          setProviders((prev) => {
+            if (prev.some((p) => p.id === detailed.primary_provider?.id)) return prev;
+            return detailed.primary_provider ? [detailed.primary_provider, ...prev] : prev;
+          });
+        }
+      } catch (error) {
+        console.error("Error loading product detail:", error);
+      }
+    };
+
+    void fetchProductDetail();
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, product?.bar_code, formData.provider]);
 
   const handleInputChange = (
     e: React.ChangeEvent<

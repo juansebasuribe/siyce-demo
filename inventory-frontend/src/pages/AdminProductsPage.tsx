@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
+  //ArrowLeft,
   ChevronLeft,
   ChevronRight,
   DollarSign,
@@ -656,7 +656,6 @@ export const AdminProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
-  const [exporting, setExporting] = useState(false);
 
   // Filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
@@ -745,18 +744,6 @@ export const AdminProductsPage: React.FC = () => {
   useEffect(() => {
     void loadData();
   }, [loadData]);
-
-  const handleExportInventory = async () => {
-    setExporting(true);
-    try {
-      await inventoryService.downloadInventoryExport();
-    } catch (error) {
-      console.error('Error al exportar inventario:', error);
-    } finally {
-      setExporting(false);
-    }
-  };
-
 
   useEffect(() => {
     if (!openActionId) return;
@@ -1083,14 +1070,6 @@ export const AdminProductsPage: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${COLORS.primaryOutline}`}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver
-            </button>
             <button
               type="button"
               onClick={handleRefresh}

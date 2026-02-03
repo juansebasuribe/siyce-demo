@@ -33,6 +33,11 @@ class UserService {
     await apiClient.post('/auth/users/activation/', payload);
   }
 
+  /** reenviar correo de activacion */
+  async resendActivation(email: string): Promise<void> {
+    await apiClient.post('/auth/users/resend_activation/', { email });
+  }
+
   /**
    * Obtener lista de usuarios
    */

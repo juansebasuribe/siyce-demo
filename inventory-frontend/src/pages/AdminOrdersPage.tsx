@@ -357,13 +357,7 @@ const AdminOrdersPage = () => {
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button
-                onClick={() => navigate('/panel')}
-                className="flex items-center gap-2 px-4 py-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <ArrowLeft className="w-5 h-5" />
-                <span className="font-medium">Volver al dashboard</span>
-              </button>
+              
               <div className="h-8 w-px bg-gray-300" />
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Gestion de ordenes</h1>
@@ -381,13 +375,7 @@ const AdminOrdersPage = () => {
               >
                 <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
               </button>
-              <button
-                onClick={() => navigate('/panel')}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
-                title="Ir al inicio"
-              >
-                <Home className="w-6 h-6" />
-              </button>
+              
             </div>
           </div>
         </div>

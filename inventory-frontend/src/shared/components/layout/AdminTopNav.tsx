@@ -19,7 +19,7 @@ import { useAuth } from '../../stores';
 const AdminTopNav: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -44,7 +44,7 @@ const AdminTopNav: React.FC = () => {
       { label: 'Inventario', path: '/panel/inventory', icon: Warehouse },
       { label: 'Historial de movimientos', path: '/panel/inventory-movements', icon: Package },
       { label: 'Categorías', path: '/panel/categories', icon: Settings },
-      { label: 'Proveedores', path: '/panel?section=providers', icon: Users },
+      { label: 'Proveedores', path: '/panel/providers', icon: Users },
       { label: 'Equipo', path: '/panel/users', icon: Users },
       { label: 'Órdenes', path: '/panel/orders', icon: ShoppingCart },
       { label: 'Ubicaciones', path: '/panel?section=locations', icon: MapPin },
@@ -64,6 +64,17 @@ const AdminTopNav: React.FC = () => {
     setOpen(false);
     navigate(path);
   };
+
+  const userLabel = useMemo(() => {
+    if (!user) return 'Usuario';
+    const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim();
+    return fullName || user.username || user.email || 'Usuario';
+  }, [user]);
+
+  const userSubLabel = useMemo(() => {
+    if (!user) return '';
+    return user.email || user.username || '';
+  }, [user]);
 
   return (
     <>
@@ -109,7 +120,21 @@ const AdminTopNav: React.FC = () => {
             </button>
           ))}
         </div>
-        <div className="border-t border-gray-200 p-3">
+        <div className="border-t border-gray-200 p-3 space-y-2">
+          <div
+            className={`flex items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 ${
+              collapsed ? 'justify-center' : ''
+            }`}
+            title={collapsed ? `${userLabel}${userSubLabel ? ` • ${userSubLabel}` : ''}` : undefined}
+          >
+            <Users className="h-4 w-4 text-gray-500" />
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="truncate font-semibold">{userLabel}</div>
+                {userSubLabel && <div className="truncate text-xs text-gray-500">{userSubLabel}</div>}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -130,7 +155,10 @@ const AdminTopNav: React.FC = () => {
       {/* Mobile top bar */}
       <div className="md:hidden sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-200">
         <div className="w-full px-4 py-2 flex items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-gray-700">Panel Admin</div>
+          <div>
+            <div className="text-sm font-semibold text-gray-700">Panel Admin</div>
+            <div className="text-xs text-gray-500 truncate max-w-[160px]">{userLabel}</div>
+          </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
