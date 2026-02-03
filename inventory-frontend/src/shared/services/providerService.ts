@@ -1,9 +1,5 @@
 // src/shared/services/providerService.ts
 
-/**
- * Servicio para gestión de proveedores
- * FASE 7.3 - Componentes UI Profesionales
- */
 
 import type { Provider, ProviderCreate, IdentificationType } from '../types/product.types';
 import { apiClient } from './index';
@@ -22,6 +18,7 @@ interface ProviderSearchParams {
   active?: boolean;
   identification_type?: IdentificationType;
   ordering?: string;
+  minimum_rating?: number;
 }
 
 class ProviderService {
@@ -45,9 +42,9 @@ class ProviderService {
       if (params.page) queryParams.append('page', params.page.toString());
       if (params.page_size) queryParams.append('page_size', params.page_size.toString());
       if (params.search) queryParams.append('search', params.search);
-      if (params.active !== undefined) queryParams.append('active', params.active.toString());
       if (params.identification_type) queryParams.append('identification_type', params.identification_type);
       if (params.ordering) queryParams.append('ordering', params.ordering);
+      if (params.minimum_rating !== undefined) queryParams.append('minimum_rating', params.minimum_rating.toString());
 
       const url = queryParams.toString() ? `${this.baseUrl}?${queryParams}` : this.baseUrl;
       const response = await apiClient.get<ProviderResponse>(url);
@@ -133,10 +130,33 @@ class ProviderService {
    */
   async getActiveProviders(): Promise<Provider[]> {
     try {
-      const response = await apiClient.get<ProviderResponse>(`${this.baseUrl}?active=true`);
+      const response = await this.getProviders({ page_size: 1000 });
       return response.results;
     } catch (error: any) {
       throw new Error(error.response?.data?.message || 'Error al obtener proveedores activos');
+    }
+  }
+
+  /**
+   * Obtener proveedores inactivos
+   */
+  async getInactiveProviders(params: ProviderSearchParams = {}): Promise<ProviderResponse> {
+    try {
+      const queryParams = new URLSearchParams();
+      if (params.page) queryParams.append('page', params.page.toString());
+      if (params.page_size) queryParams.append('page_size', params.page_size.toString());
+      if (params.search) queryParams.append('search', params.search);
+      if (params.identification_type) queryParams.append('identification_type', params.identification_type);
+      if (params.ordering) queryParams.append('ordering', params.ordering);
+      if (params.minimum_rating !== undefined) queryParams.append('minimum_rating', params.minimum_rating.toString());
+
+      const url = queryParams.toString()
+        ? `${this.baseUrl}inactive/?${queryParams}`
+        : `${this.baseUrl}inactive/`;
+      const response = await apiClient.get<ProviderResponse>(url);
+      return response;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Error al obtener proveedores inactivos');
     }
   }
 
@@ -149,10 +169,21 @@ class ProviderService {
         throw new Error('La calificación debe estar entre 0 y 5');
       }
 
-      const response = await apiClient.patch<Provider>(`${this.baseUrl}${id}/`, { rating });
-      return response;
+      const response = await apiClient.post<{ provider: Provider }>(`${this.baseUrl}${id}/rate/`, { rating });
+      return response.provider;
     } catch (error: any) {
       throw new Error(error.response?.data?.message || 'Error al actualizar calificación del proveedor');
+    }
+  }
+
+  /**
+   * Restaurar un proveedor inactivo
+   */
+  async restoreProvider(id: number): Promise<void> {
+    try {
+      await apiClient.post(`${this.baseUrl}${id}/restore/`);
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Error al restaurar el proveedor');
     }
   }
 

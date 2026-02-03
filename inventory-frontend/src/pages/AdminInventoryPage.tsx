@@ -1,12 +1,12 @@
 ﻿// src/pages/panelInventoryPage.tsx
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   RefreshCw,
   Package,
   Filter,
   Search,
-  ArrowLeft,
+  //ArrowLeft,
   Home,
   TrendingDown,
   AlertTriangle,
@@ -14,14 +14,17 @@ import {
   ChevronRight,
   ArrowUpCircle,
   ArrowDownCircle,
+  MoreVertical,
   X,
   MapPin,
-  Warehouse
+  Warehouse,
+  Download
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { inventoryService } from '../features/products/services/inventoryService';
 import { productService } from '../features/products/services/productService';
 import warehouseService from '../shared/services/warehouseService';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 // ========================================
 // TIPOS Y CONSTANTES
@@ -36,9 +39,11 @@ interface InventoryItem {
   current_stock: number;
   minimum_stock: number;
   maximum_stock: number;
+  flooor?: string;
   aisle?: string;
   shelf?: string;
   bin?: string;
+  columnn?: string;
   needs_restock?: boolean;
   overstock?: boolean;
 }
@@ -83,6 +88,7 @@ interface MovementModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  onNotify?: (type: 'success' | 'error', message: string) => void;
   type: MovementType;
   item?: InventoryItem;
   products: Product[];
@@ -93,6 +99,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  onNotify,
   type,
   item,
   products,
@@ -104,9 +111,11 @@ const MovementModal: React.FC<MovementModalProps> = ({
     from_location_code: '',
     to_location_code: '',
     notes: '',
+    flooor: '',
     aisle: '',
     shelf: '',
-    bin: ''
+    bin: '',
+    columnn: ''
   });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -123,9 +132,11 @@ const MovementModal: React.FC<MovementModalProps> = ({
           from_location_code: item.warehouse_code,
           to_location_code: '',
           notes: '',
+          flooor: item.flooor || '',
           aisle: item.aisle || '',
           shelf: item.shelf || '',
-          bin: item.bin || ''
+          bin: item.bin || '',
+          columnn: item.columnn || ''
         });
         setProductSearch(item.product_name);
       } else {
@@ -136,9 +147,11 @@ const MovementModal: React.FC<MovementModalProps> = ({
           from_location_code: '',
           to_location_code: '',
           notes: '',
+          flooor: '',
           aisle: '',
           shelf: '',
-          bin: ''
+          bin: '',
+          columnn: ''
         });
         setProductSearch('');
       }
@@ -273,6 +286,9 @@ const MovementModal: React.FC<MovementModalProps> = ({
         movementPayload.to_location_code = formData.to_location_code.trim();
         
         // Agregar detalles de ubicación solo si están presentes
+        if (formData.flooor && formData.flooor.trim()) {
+          movementPayload.flooor = formData.flooor.trim();
+        }
         if (formData.aisle && formData.aisle.trim()) {
           movementPayload.aisle = formData.aisle.trim();
         }
@@ -281,6 +297,9 @@ const MovementModal: React.FC<MovementModalProps> = ({
         }
         if (formData.bin && formData.bin.trim()) {
           movementPayload.bin = formData.bin.trim();
+        }
+        if (formData.columnn && formData.columnn.trim()) {
+          movementPayload.columnn = formData.columnn.trim();
         }
       } else if (type === 'exit') {
         if (!formData.from_location_code) {
@@ -295,6 +314,9 @@ const MovementModal: React.FC<MovementModalProps> = ({
         movementPayload.to_location_code = formData.to_location_code.trim();
         
         // Agregar detalles de ubicación solo si están presentes
+        if (formData.flooor && formData.flooor.trim()) {
+          movementPayload.flooor = formData.flooor.trim();
+        }
         if (formData.aisle && formData.aisle.trim()) {
           movementPayload.aisle = formData.aisle.trim();
         }
@@ -303,6 +325,9 @@ const MovementModal: React.FC<MovementModalProps> = ({
         }
         if (formData.bin && formData.bin.trim()) {
           movementPayload.bin = formData.bin.trim();
+        }
+        if (formData.columnn && formData.columnn.trim()) {
+          movementPayload.columnn = formData.columnn.trim();
         }
       } else if (type === 'adjustment') {
         if (!formData.from_location_code) {
@@ -401,6 +426,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
       }
       
       setErrors({ general: errorMessage, ...fieldErrors });
+      onNotify?.('error', errorMessage);
     } finally {
       setLoading(false);
     }
@@ -574,20 +600,31 @@ const MovementModal: React.FC<MovementModalProps> = ({
               </div>
             )}
 
-            {/* Detalles de ubicación (pasillo, estante, ubicación) */}
+            {/* Detalles de ubicación (piso, pasillo, estante, fila, columna) */}
             {showLocationFields && (
               <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
                 <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-700">
                   <MapPin className="h-4 w-4" />
                   Detalles de ubicación (opcional)
                 </h3>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">Piso o escalera</label>
+                    <input
+                      type="text"
+                      value={formData.flooor}
+                      onChange={e => setFormData({ ...formData, flooor: e.target.value.toUpperCase() })}
+                      disabled={loading}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      placeholder="P1"
+                    />
+                  </div>
                   <div>
                     <label className="mb-1 block text-xs font-medium text-gray-600">Pasillo</label>
                     <input
                       type="text"
                       value={formData.aisle}
-                      onChange={e => setFormData({ ...formData, aisle: e.target.value })}
+                      onChange={e => setFormData({ ...formData, aisle: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="A1"
@@ -598,21 +635,32 @@ const MovementModal: React.FC<MovementModalProps> = ({
                     <input
                       type="text"
                       value={formData.shelf}
-                      onChange={e => setFormData({ ...formData, shelf: e.target.value })}
+                      onChange={e => setFormData({ ...formData, shelf: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="E2"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-gray-600">Ubicación</label>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">Fila</label>
                     <input
                       type="text"
                       value={formData.bin}
-                      onChange={e => setFormData({ ...formData, bin: e.target.value })}
+                      onChange={e => setFormData({ ...formData, bin: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                      placeholder="B3"
+                      placeholder="F3"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-600">Columna</label>
+                    <input
+                      type="text"
+                      value={formData.columnn}
+                      onChange={e => setFormData({ ...formData, columnn: e.target.value.toUpperCase() })}
+                      disabled={loading}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      placeholder="C4"
                     />
                   </div>
                 </div>
@@ -667,6 +715,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
 
 export const AdminInventoryPage: React.FC = () => {
   const navigate = useNavigate();
+  const toastTimerRef = useRef<number | null>(null);
 
   // Estados principales
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
@@ -674,27 +723,37 @@ export const AdminInventoryPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('');
   const [filterLocation, setFilterLocation] = useState('');
-  const [filterStock, setFilterStock] = useState<'all' | 'low' | 'out' | 'over'>('all');
+  const [filterStock, setFilterStock] = useState<'all' | 'low' | 'out' | 'over' | 'normal'>('all');
 
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [sortKey, setSortKey] = useState<'product' | 'location' | 'stock' | 'minmax' | 'status'>('product');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   // Modal
   const [showMovementModal, setShowMovementModal] = useState(false);
   const [movementType, setMovementType] = useState<MovementType>('entry');
   const [selectedItem, setSelectedItem] = useState<InventoryItem | undefined>();
   const [isModalTransitioning, setIsModalTransitioning] = useState(false);
+  const [openActionId, setOpenActionId] = useState<number | null>(null);
+  const [openHeaderActions, setOpenHeaderActions] = useState(false);
+
+  // Toast
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Estadísticas
   const [stats, setStats] = useState({
     totalItems: 0,
     lowStock: 0,
     outOfStock: 0,
+    normalStock: 0,
+    overStock: 0,
     totalValue: 0
   });
 
@@ -735,11 +794,17 @@ export const AdminInventoryPage: React.FC = () => {
       // Calcular estadísticas
       const lowStock = items.filter(i => i.needs_restock).length;
       const outOfStock = items.filter(i => i.current_stock === 0).length;
+      const overStock = items.filter(i => i.overstock).length;
+      const normalStock = items.filter(
+        i => i.current_stock > 0 && !i.needs_restock && !i.overstock
+      ).length;
 
       setStats({
         totalItems: items.length,
         lowStock,
         outOfStock,
+        normalStock,
+        overStock,
         totalValue: 0
       });
     } catch (error) {
@@ -748,6 +813,44 @@ export const AdminInventoryPage: React.FC = () => {
       setLoading(false);
     }
   }, []);
+
+  const handleExportInventory = async () => {
+    setExporting(true);
+    try {
+      await inventoryService.downloadInventoryExport();
+    } catch (error) {
+      console.error('Error al exportar inventario:', error);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+
+  useEffect(() => {
+    if (!openActionId) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-inventory-actions="true"]')) {
+        return;
+      }
+      setOpenActionId(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openActionId]);
+
+  useEffect(() => {
+    if (!openHeaderActions) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-inventory-header-actions="true"]')) {
+        return;
+      }
+      setOpenHeaderActions(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openHeaderActions]);
 
   useEffect(() => {
     void loadData();
@@ -767,7 +870,13 @@ export const AdminInventoryPage: React.FC = () => {
         item =>
           item.product_name.toLowerCase().includes(term) ||
           item.product_code.toLowerCase().includes(term) ||
-          item.warehouse_name.toLowerCase().includes(term)
+          item.warehouse_name.toLowerCase().includes(term) ||
+          item.warehouse_code.toLowerCase().includes(term) ||
+          (item.flooor || '').toLowerCase().includes(term) ||
+          (item.aisle || '').toLowerCase().includes(term) ||
+          (item.shelf || '').toLowerCase().includes(term) ||
+          (item.bin || '').toLowerCase().includes(term) ||
+          (item.columnn || '').toLowerCase().includes(term)
       );
     }
 
@@ -783,6 +892,10 @@ export const AdminInventoryPage: React.FC = () => {
       filtered = filtered.filter(item => item.current_stock === 0);
     } else if (filterStock === 'over') {
       filtered = filtered.filter(item => item.overstock);
+    } else if (filterStock === 'normal') {
+      filtered = filtered.filter(
+        item => item.current_stock > 0 && !item.needs_restock && !item.overstock
+      );
     }
 
     setFilteredItems(filtered);
@@ -790,10 +903,6 @@ export const AdminInventoryPage: React.FC = () => {
     setCurrentPage(1);
   }, [inventoryItems, searchTerm, filterLocation, filterStock]);
 
-  const paginatedItems = filteredItems.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
 
   // ========================================
   // HANDLERS
@@ -822,6 +931,12 @@ export const AdminInventoryPage: React.FC = () => {
     
     // Recargar datos
     void loadData();
+
+    setToast({ type: 'success', message: 'Movimiento registrado correctamente.' });
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3000);
   };
 
   const handleCloseModal = () => {
@@ -841,6 +956,23 @@ export const AdminInventoryPage: React.FC = () => {
     setFilterStock('all');
   };
 
+  const toggleSort = (key: 'product' | 'location' | 'stock' | 'minmax' | 'status') => {
+    if (sortKey === key) {
+      setSortDir(prev => (prev === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortKey(key);
+    setSortDir('asc');
+  };
+
+  const handleNotify = (type: 'success' | 'error', message: string) => {
+    setToast({ type, message });
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 3500);
+  };
+
   const getStockBadge = (item: InventoryItem) => {
     if (item.current_stock === 0) {
       return { label: 'Agotado', className: COLORS.badge.red };
@@ -856,12 +988,43 @@ export const AdminInventoryPage: React.FC = () => {
 
   const hasActiveFilters = Boolean(searchTerm || filterLocation || filterStock !== 'all');
 
+  const sortedItems = [...filteredItems].sort((a, b) => {
+    const dir = sortDir === 'asc' ? 1 : -1;
+    if (sortKey === 'product') {
+      return a.product_name.localeCompare(b.product_name) * dir;
+    }
+    if (sortKey === 'location') {
+      return a.warehouse_name.localeCompare(b.warehouse_name) * dir;
+    }
+    if (sortKey === 'stock') {
+      return (a.current_stock - b.current_stock) * dir;
+    }
+    if (sortKey === 'minmax') {
+      const aMin = a.minimum_stock ?? 0;
+      const bMin = b.minimum_stock ?? 0;
+      if (aMin !== bMin) return (aMin - bMin) * dir;
+      const aMax = a.maximum_stock ?? 0;
+      const bMax = b.maximum_stock ?? 0;
+      return (aMax - bMax) * dir;
+    }
+    const aStatus = getStockBadge(a).label;
+    const bStatus = getStockBadge(b).label;
+    return aStatus.localeCompare(bStatus) * dir;
+  });
+
+  const paginatedItems = sortedItems.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
+
   // ========================================
   // RENDER
   // ========================================
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-6 lg:px-8">
+    <div className="min-h-screen bg-gray-50 admin-shell">
+      <AdminTopNav />
+      <div className="px-4 py-6 lg:px-8">
       {/* Header */}
       <div className={`mb-6 ${COLORS.card} p-6`}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -888,14 +1051,6 @@ export const AdminInventoryPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate(-1)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors border-blue-600 text-blue-600 hover:bg-blue-50`}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver
-            </button>
-            <button
-              type="button"
               onClick={loadData}
               disabled={loading}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${COLORS.secondary} disabled:opacity-50`}
@@ -905,30 +1060,67 @@ export const AdminInventoryPage: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => handleOpenMovementModal('entry')}
-              disabled={isModalTransitioning}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors ${COLORS.success} disabled:opacity-50 disabled:cursor-not-allowed`}
+              onClick={handleExportInventory}
+              disabled={exporting}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ArrowDownCircle className="h-4 w-4" />
-              Nueva Entrada
+              <Download className="h-4 w-4" />
+              {exporting ? 'Descargando...' : 'Descargar Excel'}
             </button>
+            <div className="relative" data-inventory-header-actions="true">
+              <button
+                type="button"
+                onClick={() => setOpenHeaderActions(prev => !prev)}
+                disabled={isModalTransitioning}
+                className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors ${COLORS.primary} disabled:opacity-50 disabled:cursor-not-allowed`}
+              >
+                <Package className="h-4 w-4" />
+                Nuevo movimiento
+              </button>
+              {openHeaderActions && (
+                <div className="absolute right-0 top-11 z-10 w-56 rounded-lg border border-gray-200 bg-white shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenHeaderActions(false);
+                      handleOpenMovementModal('entry');
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                  >
+                    <ArrowDownCircle className="h-4 w-4 text-green-600" />
+                    Nueva entrada
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenHeaderActions(false);
+                      handleOpenMovementModal('exit');
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                  >
+                    <ArrowUpCircle className="h-4 w-4 text-red-600" />
+                    Nueva salida
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenHeaderActions(false);
+                      handleOpenMovementModal('transfer');
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                  >
+                    <Warehouse className="h-4 w-4 text-amber-600" />
+                    Nueva transferencia
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => handleOpenMovementModal('exit')}
-              disabled={isModalTransitioning}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors ${COLORS.danger} disabled:opacity-50 disabled:cursor-not-allowed`}
+              onClick={() => navigate('/panel/inventory-movements')}
+              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors border-blue-600 text-blue-600 hover:bg-blue-50`}
             >
-              <ArrowUpCircle className="h-4 w-4" />
-              Nueva Salida
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenMovementModal('transfer')}
-              disabled={isModalTransitioning}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium shadow-sm transition-colors ${COLORS.warning} disabled:opacity-50 disabled:cursor-not-allowed`}
-            >
-              <Warehouse className="h-4 w-4" />
-              Nueva Transferencia
+              Historial movimientos
             </button>
           </div>
         </div>
@@ -936,31 +1128,11 @@ export const AdminInventoryPage: React.FC = () => {
 
       {/* Stats Cards */}
       <div className="mb-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <div className={COLORS.card + ' p-5'}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total Items</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{stats.totalItems}</p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100">
-              <Package className="h-6 w-6 text-blue-600" />
-            </div>
-          </div>
-        </div>
-
-        <div className={COLORS.card + ' p-5'}>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Stock Bajo</p>
-              <p className="mt-1 text-2xl font-bold text-amber-600">{stats.lowStock}</p>
-            </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100">
-              <TrendingDown className="h-6 w-6 text-amber-600" />
-            </div>
-          </div>
-        </div>
-
-        <div className={COLORS.card + ' p-5'}>
+        <button
+          type="button"
+          onClick={() => setFilterStock('out')}
+          className={COLORS.card + ' p-5 text-left transition-shadow hover:shadow-md'}
+        >
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Agotados</p>
@@ -970,19 +1142,55 @@ export const AdminInventoryPage: React.FC = () => {
               <AlertTriangle className="h-6 w-6 text-red-600" />
             </div>
           </div>
-        </div>
+        </button>
 
-        <div className={COLORS.card + ' p-5'}>
+        <button
+          type="button"
+          onClick={() => setFilterStock('low')}
+          className={COLORS.card + ' p-5 text-left transition-shadow hover:shadow-md'}
+        >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Ubicaciones</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{locations.length}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Stock Bajo</p>
+              <p className="mt-1 text-2xl font-bold text-amber-600">{stats.lowStock}</p>
             </div>
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-100">
-              <Warehouse className="h-6 w-6 text-purple-600" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100">
+              <TrendingDown className="h-6 w-6 text-amber-600" />
             </div>
           </div>
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilterStock('normal')}
+          className={COLORS.card + ' p-5 text-left transition-shadow hover:shadow-md'}
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Stock Normal</p>
+              <p className="mt-1 text-2xl font-bold text-green-600">{stats.normalStock}</p>
+            </div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-100">
+              <Package className="h-6 w-6 text-green-600" />
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setFilterStock('over')}
+          className={COLORS.card + ' p-5 text-left transition-shadow hover:shadow-md'}
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Sobrestock</p>
+              <p className="mt-1 text-2xl font-bold text-amber-600">{stats.overStock}</p>
+            </div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100">
+              <AlertTriangle className="h-6 w-6 text-amber-600" />
+            </div>
+          </div>
+        </button>
       </div>
 
       {/* Filters */}
@@ -1031,6 +1239,7 @@ export const AdminInventoryPage: React.FC = () => {
             { value: 'all' as const, label: 'Todos' },
             { value: 'low' as const, label: 'Stock bajo' },
             { value: 'out' as const, label: 'Agotados' },
+            { value: 'normal' as const, label: 'Stock normal' },
             { value: 'over' as const, label: 'Sobrestock' }
           ].map(option => (
             <button
@@ -1069,18 +1278,74 @@ export const AdminInventoryPage: React.FC = () => {
               <table className="w-full min-w-[900px]">
                 <thead className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600">
                   <tr>
-                    <th className="px-6 py-4">Producto</th>
-                    <th className="px-6 py-4">Ubicación</th>
-                    <th className="px-6 py-4">Stock Actual</th>
-                    <th className="px-6 py-4">Min / Max</th>
+                    <th className="px-6 py-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('product')}
+                        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600"
+                      >
+                        Producto
+                        <span className="text-[10px] text-gray-400">
+                          {sortKey === 'product' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="px-6 py-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('location')}
+                        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600"
+                      >
+                        Ubicación
+                        <span className="text-[10px] text-gray-400">
+                          {sortKey === 'location' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="px-6 py-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('stock')}
+                        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600"
+                      >
+                        Stock Actual
+                        <span className="text-[10px] text-gray-400">
+                          {sortKey === 'stock' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                        </span>
+                      </button>
+                    </th>
+                    <th className="px-6 py-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('minmax')}
+                        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600"
+                      >
+                        Min / Max
+                        <span className="text-[10px] text-gray-400">
+                          {sortKey === 'minmax' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                        </span>
+                      </button>
+                    </th>
                     <th className="px-6 py-4">Ubicación Física</th>
-                    <th className="px-6 py-4">Estado</th>
+                    <th className="px-6 py-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort('status')}
+                        className="inline-flex items-center gap-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-600"
+                      >
+                        Estado
+                        <span className="text-[10px] text-gray-400">
+                          {sortKey === 'status' ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
+                        </span>
+                      </button>
+                    </th>
                     <th className="px-6 py-4 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {paginatedItems.map(item => {
+                  {paginatedItems.map((item, index) => {
                     const badge = getStockBadge(item);
+                    const shouldDropUp = index >= paginatedItems.length - 2;
                     return (
                       <tr key={item.id} className="transition-colors hover:bg-gray-50/60">
                         <td className="px-6 py-4">
@@ -1116,16 +1381,22 @@ export const AdminInventoryPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4 text-xs text-gray-600">
-                          {item.aisle || item.shelf || item.bin ? (
+                          {item.flooor || item.aisle || item.shelf || item.bin || item.columnn ? (
                             <div className="flex flex-wrap gap-1">
+                              {item.flooor && (
+                                <span className="rounded bg-gray-100 px-2 py-0.5">PI: {item.flooor}</span>
+                              )}
                               {item.aisle && (
-                                <span className="rounded bg-gray-100 px-2 py-0.5">P: {item.aisle}</span>
+                                <span className="rounded bg-gray-100 px-2 py-0.5">PA: {item.aisle}</span>
                               )}
                               {item.shelf && (
                                 <span className="rounded bg-gray-100 px-2 py-0.5">E: {item.shelf}</span>
                               )}
                               {item.bin && (
-                                <span className="rounded bg-gray-100 px-2 py-0.5">U: {item.bin}</span>
+                                <span className="rounded bg-gray-100 px-2 py-0.5">F: {item.bin}</span>
+                              )}
+                              {item.columnn && (
+                                <span className="rounded bg-gray-100 px-2 py-0.5">C: {item.columnn}</span>
                               )}
                             </div>
                           ) : (
@@ -1138,35 +1409,54 @@ export const AdminInventoryPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="flex justify-end gap-2">
+                          <div className="relative flex justify-end" data-inventory-actions="true">
                             <button
                               type="button"
-                              onClick={() => handleOpenMovementModal('entry', item)}
-                              disabled={isModalTransitioning}
-                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${COLORS.success} disabled:opacity-50 disabled:cursor-not-allowed`}
-                              title="Entrada"
+                              onClick={() => setOpenActionId(openActionId === item.id ? null : item.id)}
+                              className="inline-flex items-center rounded-lg border border-gray-300 p-2 text-gray-600 transition-colors hover:bg-gray-50"
+                              title="Acciones"
                             >
-                              Entrada
+                              <MoreVertical className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenMovementModal('exit', item)}
-                              disabled={isModalTransitioning}
-                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${COLORS.danger} disabled:opacity-50 disabled:cursor-not-allowed`}
-                              title="Salida"
-                            >
-                              Salida
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenMovementModal('transfer', item)}
-                              disabled={isModalTransitioning}
-                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${COLORS.warning} disabled:opacity-50 disabled:cursor-not-allowed`}
-                              title="Transferencia"
-                            >
-                              Transferencia
-                            </button>
-
+                            {openActionId === item.id && (
+                              <div
+                                className={`absolute right-0 z-10 w-44 rounded-lg border border-gray-200 bg-white shadow-lg ${
+                                  shouldDropUp ? 'bottom-10' : 'top-10'
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleOpenMovementModal('entry', item);
+                                  }}
+                                  className="w-full px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                >
+                                  Entrada
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleOpenMovementModal('exit', item);
+                                  }}
+                                  disabled={item.current_stock === 0}
+                                  className="w-full px-4 py-2 text-left text-sm hover:bg-gray-50 disabled:cursor-not-allowed disabled:text-gray-400"
+                                >
+                                  Salida
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleOpenMovementModal('transfer', item);
+                                  }}
+                                  className="w-full px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                >
+                                  Transferencia
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1219,11 +1509,27 @@ export const AdminInventoryPage: React.FC = () => {
         isOpen={showMovementModal}
         onClose={handleCloseModal}
         onSuccess={handleMovementSuccess}
+        onNotify={handleNotify}
         type={movementType}
         item={selectedItem}
         products={products}
         locations={locations}
       />
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <div
+            className={`rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${
+              toast.type === 'success'
+                ? 'bg-green-600 text-white'
+                : 'bg-red-600 text-white'
+            }`}
+          >
+            {toast.message}
+          </div>
+        </div>
+      )}
+      </div>
     </div>
   );
 };

@@ -37,7 +37,9 @@ import {
 import AdminOrdersPage from '../../../pages/AdminOrdersPage';
 import AdminCategoriesPage from '../../../pages/AdminCategoriesPage';
 import AdminInventoryPage from '../../../pages/AdminInventoryPage';
+import AdminInventoryMovementsPage from '../../../pages/AdminInventoryMovementsPage';
 import AdminProductsPage from '../../../pages/AdminProductsPage';
+import AdminProvidersPage from '../../../pages/AdminProvidersPage';
 const InventoryPage = () => <div className="p-8"><h1 className="text-2xl font-bold">Inventario</h1></div>;
 const UsersPage = () => <div className="p-8"><h1 className="text-2xl font-bold">Usuarios</h1></div>;
 const ReportsPage = () => <div className="p-8"><h1 className="text-2xl font-bold">Reportes</h1></div>;
@@ -227,6 +229,16 @@ export const AppRoutes: React.FC = () => {
         } 
       />
 
+      {/* Historial de Movimientos del Inventario - Solo administradores */}
+      <Route
+        path="/panel/inventory-movements"
+        element={
+          <AdminRoute>
+            <AdminInventoryMovementsPage />
+          </AdminRoute>
+        }
+      />
+
       {/* Gestión de Productos del Administrador - Solo administradores */}
       <Route 
         path="/panel/products" 
@@ -235,6 +247,15 @@ export const AppRoutes: React.FC = () => {
             <AdminProductsPage />
           </AdminRoute>
         } 
+      />
+
+      <Route
+        path="/panel/providers"
+        element={
+          <AdminRoute>
+            <AdminProvidersPage />
+          </AdminRoute>
+        }
       />
 
       <Route 

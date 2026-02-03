@@ -19,7 +19,7 @@ import {
 import { userService } from '../shared/services/userService';
 import type { User, UserRole } from '../shared/types/entities';
 import { usePermissions } from '../shared/stores/authStore';
-import { UserCreateModal } from '../features/auth/components/UserCreateModal';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
 
@@ -28,9 +28,9 @@ const ROLE_META: Record<UserRole, { label: string; badge: string; dot: string }>
   supervisor: { label: 'Supervisor', badge: 'bg-indigo-100 text-indigo-700', dot: 'bg-indigo-500' },
   editor: { label: 'Editor', badge: 'bg-blue-100 text-blue-700', dot: 'bg-blue-500' },
   operator: { label: 'Operario', badge: 'bg-emerald-100 text-emerald-700', dot: 'bg-emerald-500' },
-  seller_executive: { label: 'Seller Ejecutivo', badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
-  seller_tt: { label: 'Seller TaT', badge: 'bg-lime-100 text-lime-700', dot: 'bg-lime-500' },
-  seller: { label: 'Seller', badge: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
+  seller_executive: { label: 'Vendedor Ejecutivo', badge: 'bg-amber-100 text-amber-700', dot: 'bg-amber-500' },
+  seller_tt: { label: 'Vendedor TaT', badge: 'bg-lime-100 text-lime-700', dot: 'bg-lime-500' },
+  seller: { label: 'Vendedor', badge: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
 };
 const ROLE_VALUES = Object.keys(ROLE_META) as UserRole[];
 
@@ -53,7 +53,19 @@ const AdminUsersPage = () => {
   const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
+  const [createState, setCreateState] = useState({
+    username: '',
+    email: '',
+    first_name: '',
+    last_name: '',
+    phone_number: '',
+    password: '',
+    role: 'seller' as UserRole,
+  });
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createLoading, setCreateLoading] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+
   const [editState, setEditState] = useState<EditState>({
     open: false,
     user: null,
@@ -163,6 +175,38 @@ const AdminUsersPage = () => {
     });
   };
 
+  const handleCreateUser = async () => {
+    if (!canCreate) return;
+    setCreateError(null);
+    if (!createState.username.trim() || !createState.email.trim() || !createState.first_name.trim() || !createState.last_name.trim() || !createState.password) {
+      setCreateError('Completa los campos obligatorios.');
+      return;
+    }
+    if (createState.phone_number.length != 10) {
+      setCreateError('El telefono debe tener 10 digitos.');
+      return;
+    }
+    try {
+      setCreateLoading(true);
+      await userService.createUser(createState);
+      setCreateState({
+        username: '',
+        email: '',
+        first_name: '',
+        last_name: '',
+        phone_number: '',
+        password: '',
+        role: 'seller' as UserRole,
+      });
+      setShowCreate(false);
+      await fetchUsers();
+    } catch (err: any) {
+      setCreateError(err.message || 'No se pudo crear el usuario');
+    } finally {
+      setCreateLoading(false);
+    }
+  };
+
   const handleUpdateUser = async () => {
     if (!editState.user || !canEdit) return;
 
@@ -185,6 +229,25 @@ const AdminUsersPage = () => {
       setError(err.message || 'No fue posible actualizar el usuario');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleStatus = async (user: User) => {
+    if (!canEdit) return;
+    const isActive = resolveActive(user);
+    const nextLabel = isActive ? 'desactivar' : 'activar';
+    if (!window.confirm(`¿Seguro que deseas ${nextLabel} a ${user.first_name}?`)) {
+      return;
+    }
+
+    try {
+      const updated = await userService.toggleUserStatus(user.id, isActive);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === user.id ? { ...u, ...updated } : u))
+      );
+    } catch (err: any) {
+      console.error('Error cambiando estado:', err);
+      setError(err.message || 'No se pudo cambiar el estado del usuario');
     }
   };
 
@@ -216,7 +279,9 @@ const AdminUsersPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 px-6 py-8">
+    <div className="min-h-screen bg-gray-50 admin-shell">
+      <AdminTopNav />
+      <div className="px-6 py-8">
       <div className="mx-auto max-w-7xl space-y-6">
         <header className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -245,14 +310,6 @@ const AdminUsersPage = () => {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => navigate(-1)}
-                className="inline-flex items-center gap-2 rounded-full border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 transition hover:border-gray-300 hover:text-gray-900"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Volver
-              </button>
-              <button
-                type="button"
                 onClick={fetchUsers}
                 disabled={loading}
                 className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm transition hover:border-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
@@ -263,11 +320,26 @@ const AdminUsersPage = () => {
               {canCreate && (
                 <button
                   type="button"
-                  onClick={() => setShowCreate(true)}
-                  className="inline-flex items-center gap-2 rounded-full bg-red-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700"
+                  onClick={() => {
+                    setShowCreate((prev) => {
+                      const next = !prev;
+                      if (!prev) {
+                        setTimeout(() => {
+                          const el = document.getElementById('team-create-form');
+                          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 0);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold shadow-sm transition ${
+                    showCreate
+                      ? 'border border-gray-200 bg-white text-gray-700 hover:border-gray-300'
+                      : 'bg-red-600 text-white hover:bg-red-700'
+                  }`}
                 >
                   <Plus className="h-4 w-4" />
-                  Nuevo usuario
+                  {showCreate ? 'Ocultar formulario' : 'Nuevo usuario'}
                 </button>
               )}
             </div>
@@ -297,6 +369,114 @@ const AdminUsersPage = () => {
             pill="Revisión"
           />
         </section>
+
+        {canCreate && showCreate && (
+          <section id="team-create-form" className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Crear usuario</h2>
+                <p className="text-sm text-gray-500">Se enviara correo de activacion al usuario.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="text-sm font-semibold text-gray-500 hover:text-gray-700"
+              >
+                Cerrar
+              </button>
+            </div>
+            {createError && (
+              <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                {createError}
+              </div>
+            )}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="text-sm font-medium text-gray-700">Usuario *</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.username}
+                  onChange={(e) =>
+                    setCreateState((prev) => ({ ...prev, username: e.target.value.toUpperCase() }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Email *</label>
+                <input
+                  type="email"
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.email}
+                  onChange={(e) => setCreateState((prev) => ({ ...prev, email: e.target.value }))}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Nombre *</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.first_name}
+                  onChange={(e) =>
+                    setCreateState((prev) => ({ ...prev, first_name: e.target.value.toUpperCase() }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Apellido *</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.last_name}
+                  onChange={(e) =>
+                    setCreateState((prev) => ({ ...prev, last_name: e.target.value.toUpperCase() }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Telefono *</label>
+                <input
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.phone_number}
+                  onChange={(e) =>
+                    setCreateState((prev) => ({ ...prev, phone_number: e.target.value.toUpperCase() }))
+                  }
+                  maxLength={10}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Rol *</label>
+                <select
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.role}
+                  onChange={(e) => setCreateState((prev) => ({ ...prev, role: e.target.value as UserRole }))}
+                >
+                  {Object.entries(ROLE_META).map(([value, meta]) => (
+                    <option key={value} value={value}>
+                      {meta.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-700">Contrasena *</label>
+                <input
+                  type="password"
+                  className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                  value={createState.password}
+                  onChange={(e) => setCreateState((prev) => ({ ...prev, password: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={handleCreateUser}
+                disabled={createLoading}
+                className="inline-flex items-center rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                {createLoading ? 'Creando...' : 'Crear usuario'}
+              </button>
+            </div>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-4 md:grid-cols-3">
@@ -388,16 +568,38 @@ const AdminUsersPage = () => {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex justify-end gap-2">
-                           <button
-                             onClick={() => openEdit(user)}
-                             disabled={!canEdit}
-                             className={`rounded-full border border-gray-200 p-2 text-gray-500 transition ${
-                               canEdit ? 'hover:border-gray-300 hover:text-gray-700' : 'cursor-not-allowed opacity-40'
-                             }`}
-                             title={canEdit ? 'Editar usuario' : 'Sin permisos para editar'}
-                           >
-                             <Edit2 className="h-4 w-4" />
-                           </button>
+                          <button
+                            onClick={() => handleToggleStatus(user)}
+                            disabled={!canEdit || user.profile?.role === 'manager'}
+                            className={`rounded-full border border-gray-200 p-2 text-gray-500 transition ${
+                              !canEdit || user.profile?.role === 'manager'
+                                ? 'cursor-not-allowed opacity-40'
+                                : 'hover:border-emerald-200 hover:text-emerald-600'
+                            }`}
+                            title={
+                              !canEdit
+                                ? 'Sin permisos para cambiar estado'
+                                : user.profile?.role === 'manager'
+                                ? 'Los gerentes no pueden desactivarse'
+                                : isActive
+                                ? 'Desactivar usuario'
+                                : 'Activar usuario'
+                            }
+                          >
+                            {isActive ? <UserX className="h-4 w-4" /> : <UserCheck className="h-4 w-4" />}
+                          </button>
+                          <button
+                            onClick={() => openEdit(user)}
+                            disabled={!canEdit}
+                            className={`rounded-full border border-gray-200 p-2 text-gray-500 transition ${
+                              !canEdit
+                                ? 'cursor-not-allowed opacity-40'
+                                : 'hover:border-gray-300 hover:text-gray-700'
+                            }`}
+                            title={canEdit ? 'Editar usuario' : 'Sin permisos para editar'}
+                          >
+                            <Edit2 className="h-4 w-4" />
+                          </button>
                           <button
                             onClick={() => handleDelete(user)}
                             disabled={!canDelete || user.profile?.role === 'manager'}
@@ -434,14 +636,6 @@ const AdminUsersPage = () => {
         </section>
       </div>
 
-      {canCreate && (
-        <UserCreateModal
-          isOpen={showCreate}
-          onClose={() => setShowCreate(false)}
-          onSuccess={fetchUsers}
-        />
-      )}
-
       {editState.open && editState.user && (
         <EditDrawer
           state={editState}
@@ -460,6 +654,7 @@ const AdminUsersPage = () => {
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 };
@@ -545,7 +740,7 @@ const EditDrawer = ({ state, setState, onClose, onSubmit, saving }: EditDrawerPr
               className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-red-400 focus:ring-2 focus:ring-red-100"
               value={state.first_name}
               onChange={(e) =>
-                setState((prev) => ({ ...prev, first_name: e.target.value }))
+                setState((prev) => ({ ...prev, first_name: e.target.value.toUpperCase() }))
               }
             />
           </div>
@@ -555,7 +750,7 @@ const EditDrawer = ({ state, setState, onClose, onSubmit, saving }: EditDrawerPr
               className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:border-red-400 focus:ring-2 focus:ring-red-100"
               value={state.last_name}
               onChange={(e) =>
-                setState((prev) => ({ ...prev, last_name: e.target.value }))
+                setState((prev) => ({ ...prev, last_name: e.target.value.toUpperCase() }))
               }
             />
           </div>
@@ -566,7 +761,7 @@ const EditDrawer = ({ state, setState, onClose, onSubmit, saving }: EditDrawerPr
               value={state.phone_number}
               maxLength={10}
               onChange={(e) =>
-                setState((prev) => ({ ...prev, phone_number: e.target.value }))
+                setState((prev) => ({ ...prev, phone_number: e.target.value.toUpperCase() }))
               }
             />
           </div>

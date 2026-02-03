@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
-  ArrowLeft,
+  //ArrowLeft,
   ChevronLeft,
   ChevronRight,
   DollarSign,
@@ -13,6 +13,7 @@ import {
   Home,
   Loader2,
   MapPin,
+  MoreVertical,
   Package,
   Plus,
   RefreshCw,
@@ -26,6 +27,8 @@ import { useNavigate } from 'react-router-dom';
 import { productService } from '../features/products/services/productService';
 import { inventoryService } from '../features/products/services/inventoryService';
 import { categoryService } from '../shared/services/categoryService';
+import warehouseService from '../shared/services/warehouseService';
+import AdminTopNav from '../shared/components/layout/AdminTopNav';
 import { ProductEditModal } from '../features/products/components/ProductEditModal';
 import { ProductCreateModal } from '../features/products/components/ProductCreateModal';
 import type { Product as ProductType } from '../shared/types/product.types';
@@ -35,10 +38,16 @@ import { getProductImageUrl } from '../shared/utils/url.utils';
 // TIPOS Y CONSTANTES
 // ========================================
 
-type StockFilter = 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
+type StockFilter = 'all' | 'out' | 'low' | 'normal' | 'over';
 
 interface CategoryOption {
   id: number;
+  name: string;
+}
+
+interface Location {
+  id: number;
+  code: string;
   name: string;
 }
 
@@ -49,13 +58,16 @@ interface InventoryItem {
   warehouse_code: string;
   warehouse_name: string;
   current_stock: number;
-  minimum_stock: number;  // min_quantity del backend
-  maximum_stock: number;  // max_quantity del backend
+  minimum_stock: number;  
+  maximum_stock: number;  
+  flooor?: string;
   aisle?: string;
   shelf?: string;
   bin?: string;
+  columnn?: string;
   needs_restock?: boolean;
   overstock?: boolean;
+  update_date?: string;
 }
 
 interface ProductWithStock {
@@ -84,9 +96,10 @@ const ITEMS_PER_PAGE = 10;
 
 const STOCK_FILTER_OPTIONS: Array<{ value: StockFilter; label: string }> = [
   { value: 'all', label: 'Todos' },
-  { value: 'in_stock', label: 'Con stock' },
-  { value: 'low_stock', label: 'Stock bajo' },
-  { value: 'out_of_stock', label: 'Agotados' }
+  { value: 'out', label: 'Agotados' },
+  { value: 'low', label: 'Stock bajo' },
+  { value: 'normal', label: 'Stock normal' },
+  { value: 'over', label: 'Sobrestock' }
 ];
 
 // Colores corporativos TITA
@@ -101,7 +114,8 @@ const COLORS = {
   badge: {
     available: 'bg-green-100 text-green-700',
     low: 'bg-amber-100 text-amber-700',
-    out: 'bg-red-100 text-red-700'
+    out: 'bg-red-100 text-red-700',
+    warning: 'bg-amber-100 text-amber-700'
   }
 };
 
@@ -366,8 +380,14 @@ const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, product,
                     )}
 
                     {/* Location details */}
-                    {(location.aisle || location.shelf || location.bin) && (
+                    {(location.flooor || location.aisle || location.shelf || location.bin || location.columnn) && (
                       <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-200 pt-4">
+                        {location.flooor && (
+                          <div className="rounded-lg bg-gray-100 px-3 py-1.5">
+                            <span className="text-xs font-medium text-gray-600">Piso/Escalera:</span>
+                            <span className="ml-1 text-xs font-semibold text-gray-900">{location.flooor}</span>
+                          </div>
+                        )}
                         {location.aisle && (
                           <div className="rounded-lg bg-gray-100 px-3 py-1.5">
                             <span className="text-xs font-medium text-gray-600">Pasillo:</span>
@@ -382,8 +402,14 @@ const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, product,
                         )}
                         {location.bin && (
                           <div className="rounded-lg bg-gray-100 px-3 py-1.5">
-                            <span className="text-xs font-medium text-gray-600">Contenedor:</span>
+                            <span className="text-xs font-medium text-gray-600">Fila:</span>
                             <span className="ml-1 text-xs font-semibold text-gray-900">{location.bin}</span>
+                          </div>
+                        )}
+                        {location.columnn && (
+                          <div className="rounded-lg bg-gray-100 px-3 py-1.5">
+                            <span className="text-xs font-medium text-gray-600">Columna:</span>
+                            <span className="ml-1 text-xs font-semibold text-gray-900">{location.columnn}</span>
                           </div>
                         )}
                       </div>
@@ -415,6 +441,209 @@ const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, product,
 };
 
 // ========================================
+// COMPONENTE: MODAL DE MOVIMIENTO RAPIDO
+// ========================================
+
+type MovementType = 'entry' | 'exit' | 'transfer';
+
+interface QuickMovementModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+  product: ProductWithStock | null;
+  locations: Location[];
+}
+
+const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  product,
+  locations
+}) => {
+  const [movementType, setMovementType] = useState<MovementType>('entry');
+  const [quantity, setQuantity] = useState(0);
+  const [fromLocation, setFromLocation] = useState('');
+  const [toLocation, setToLocation] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setMovementType('entry');
+    setQuantity(0);
+    setFromLocation('');
+    setToLocation('');
+    setNotes('');
+    setError(null);
+    setSaving(false);
+  }, [isOpen]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product) return;
+
+    if (quantity <= 0) {
+      setError('La cantidad debe ser mayor a 0.');
+      return;
+    }
+
+    if (movementType !== 'entry' && !fromLocation) {
+      setError('Seleccione ubicacion de origen.');
+      return;
+    }
+
+    if ((movementType === 'entry' || movementType === 'transfer') && !toLocation) {
+      setError('Seleccione ubicacion de destino.');
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+
+    try {
+      const payload: any = {
+        movement_type: movementType,
+        product_barcode: product.bar_code,
+        quantity: Number(quantity)
+      };
+
+      if (notes.trim()) payload.notes = notes.trim();
+      if (fromLocation) payload.from_location_code = fromLocation;
+      if (toLocation) payload.to_location_code = toLocation;
+
+      await inventoryService.createMovement(payload);
+      onSuccess();
+      onClose();
+    } catch (err) {
+      console.error('Error al crear movimiento:', err);
+      setError('Error al crear el movimiento.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!isOpen || !product) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">Ajustar stock</h2>
+            <p className="text-sm text-gray-500">{product.name}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
+          {error && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">Tipo</label>
+            <select
+              value={movementType}
+              onChange={e => setMovementType(e.target.value as MovementType)}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="entry">Entrada</option>
+              <option value="exit">Salida</option>
+              <option value="transfer">Transferencia</option>
+            </select>
+          </div>
+
+          {movementType !== 'entry' && (
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Ubicacion de origen</label>
+              <select
+                value={fromLocation}
+                onChange={e => setFromLocation(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="">Seleccione una ubicacion</option>
+                {locations.map(location => (
+                  <option key={location.code} value={location.code}>
+                    {location.name} ({location.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {(movementType === 'entry' || movementType === 'transfer') && (
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">Ubicacion de destino</label>
+              <select
+                value={toLocation}
+                onChange={e => setToLocation(e.target.value)}
+                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              >
+                <option value="">Seleccione una ubicacion</option>
+                {locations.map(location => (
+                  <option key={location.code} value={location.code}>
+                    {location.name} ({location.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">Cantidad</label>
+            <input
+              type="number"
+              min="1"
+              value={quantity || ''}
+              onChange={e => setQuantity(Number(e.target.value))}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              placeholder="Ingrese la cantidad"
+            />
+          </div>
+
+          <div>
+            <label className="mb-2 block text-sm font-medium text-gray-700">Notas</label>
+            <textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              rows={3}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              placeholder="Observaciones..."
+            />
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {saving ? 'Guardando...' : 'Guardar'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ========================================
 // COMPONENTE PRINCIPAL
 // ========================================
 
@@ -425,6 +654,7 @@ export const AdminProductsPage: React.FC = () => {
   const [products, setProducts] = useState<ProductWithStock[]>([]);
   const [filteredProducts, setFilteredProducts] = useState<ProductWithStock[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Filtros y búsqueda
@@ -442,6 +672,10 @@ export const AdminProductsPage: React.FC = () => {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<ProductWithStock | null>(null);
   const [isModalTransitioning, setIsModalTransitioning] = useState(false);
+  const [quickMovementOpen, setQuickMovementOpen] = useState(false);
+  const [expandedProductId, setExpandedProductId] = useState<number | null>(null);
+  const [locationEdits, setLocationEdits] = useState<Record<number, { min: string; max: string }>>({});
+  const [openActionId, setOpenActionId] = useState<number | null>(null);
 
   // Estadísticas
   const [stats, setStats] = useState({
@@ -458,11 +692,12 @@ export const AdminProductsPage: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [categoryResponse, productsResponse, inventoryResponse] = await Promise.all([
+      const [categoryResponse, productsResponse, inventoryResponse, locationsResponse] = await Promise.all([
         categoryService.getCategories(),
         // Backend solo expone /simple/ para productos
         productService.getProducts({ page_size: 500, ordering: 'name' }),
-        inventoryService.getInventoryItems({ page_size: 1000 }).catch(() => ({ results: [] }))
+        inventoryService.getInventoryItems({ page_size: 1000 }).catch(() => ({ results: [] })),
+        warehouseService.getLocations().catch(() => [])
       ]);
 
       const inventoryByProduct = groupInventoryByProduct(inventoryResponse.results || []);
@@ -478,6 +713,12 @@ export const AdminProductsPage: React.FC = () => {
           .map(cat => ({ id: cat.id, name: cat.name }))
           .sort((a, b) => a.name.localeCompare(b.name))
       );
+      const locationList = (locationsResponse || []).map((l: any) => ({
+        id: l.id,
+        code: l.code,
+        name: l.name
+      }));
+      setLocations(locationList);
 
       // Calcular estadísticas
       const totalUnits = mappedProducts.reduce((sum, p) => sum + (p.total_stock || 0), 0);
@@ -504,6 +745,19 @@ export const AdminProductsPage: React.FC = () => {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!openActionId) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('[data-product-actions="true"]')) {
+        return;
+      }
+      setOpenActionId(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openActionId]);
+
   // ========================================
   // FILTRADO Y PAGINACIÓN
   // ========================================
@@ -511,15 +765,28 @@ export const AdminProductsPage: React.FC = () => {
   useEffect(() => {
     let filtered = products;
 
+    const hasOverstock = (product: ProductWithStock) =>
+      product.stock_by_location?.some(location => location.overstock) ?? false;
+
     // Filtro de búsqueda
     if (searchTerm.trim()) {
       const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(
-        p =>
+      filtered = filtered.filter(p => {
+        const categoryName = p.category?.name?.toLowerCase() || '';
+        const providerName = p.primary_provider?.name?.toLowerCase() || '';
+        const providerMatch = p.provider_relationships?.some(rel =>
+          rel.provider_name?.toLowerCase().includes(term)
+        );
+
+        return (
           p.name.toLowerCase().includes(term) ||
           p.bar_code.toLowerCase().includes(term) ||
-          p.description?.toLowerCase().includes(term)
-      );
+          p.description?.toLowerCase().includes(term) ||
+          categoryName.includes(term) ||
+          providerName.includes(term) ||
+          Boolean(providerMatch)
+        );
+      });
     }
 
     // Filtro de categoría
@@ -529,12 +796,16 @@ export const AdminProductsPage: React.FC = () => {
     }
 
     // Filtro de stock
-    if (filterStock === 'in_stock') {
-      filtered = filtered.filter(p => (p.total_stock || 0) > 0);
-    } else if (filterStock === 'low_stock') {
-      filtered = filtered.filter(p => p.needs_restock);
-    } else if (filterStock === 'out_of_stock') {
+    if (filterStock === 'out') {
       filtered = filtered.filter(p => (p.total_stock || 0) === 0);
+    } else if (filterStock === 'low') {
+      filtered = filtered.filter(p => p.needs_restock);
+    } else if (filterStock === 'over') {
+      filtered = filtered.filter(p => hasOverstock(p));
+    } else if (filterStock === 'normal') {
+      filtered = filtered.filter(
+        p => (p.total_stock || 0) > 0 && !p.needs_restock && !hasOverstock(p)
+      );
     }
 
     setFilteredProducts(filtered);
@@ -584,6 +855,62 @@ export const AdminProductsPage: React.FC = () => {
       setIsModalTransitioning(false);
     }, 100);
   }, [isModalTransitioning]);
+
+  const handleOpenQuickMovement = useCallback((product: ProductWithStock) => {
+    if (isModalTransitioning) return;
+    setIsModalTransitioning(true);
+    setSelectedProduct(product);
+    setTimeout(() => {
+      setQuickMovementOpen(true);
+      setIsModalTransitioning(false);
+    }, 100);
+  }, [isModalTransitioning]);
+
+  const handleCloseQuickMovement = useCallback(() => {
+    setIsModalTransitioning(true);
+    setQuickMovementOpen(false);
+    setTimeout(() => {
+      setSelectedProduct(null);
+      setIsModalTransitioning(false);
+    }, 300);
+  }, []);
+
+  const handleToggleExpanded = useCallback((product: ProductWithStock) => {
+    if (expandedProductId === product.id) {
+      setExpandedProductId(null);
+      return;
+    }
+    const initialEdits: Record<number, { min: string; max: string }> = {};
+    product.stock_by_location.forEach(location => {
+      initialEdits[location.id] = {
+        min: String(location.minimum_stock ?? 0),
+        max: String(location.maximum_stock ?? 0)
+      };
+    });
+    setLocationEdits(initialEdits);
+    setExpandedProductId(product.id);
+  }, [expandedProductId]);
+
+  const handleSaveLocationLimits = useCallback(async (locationId: number) => {
+    const edit = locationEdits[locationId];
+    if (!edit) return;
+    const min = Number(edit.min);
+    const max = Number(edit.max);
+    if (Number.isNaN(min) || Number.isNaN(max) || max < min) {
+      alert('Verifica los límites: el máximo debe ser mayor o igual al mínimo.');
+      return;
+    }
+    try {
+      await inventoryService.updateInventoryItem(locationId, {
+        min_quantity: min,
+        max_quantity: max,
+      });
+      await loadData();
+    } catch (error) {
+      console.error('Error al actualizar límites de stock:', error);
+      alert('Error al guardar los límites.');
+    }
+  }, [locationEdits, loadData]);
 
   const handleUpdateLocation = useCallback(async (locationId: number, minStock: number, maxStock: number) => {
     try {
@@ -684,13 +1011,29 @@ export const AdminProductsPage: React.FC = () => {
   }, [loadData]);
 
   const getStockBadge = (product: ProductWithStock) => {
+    const overstock = product.stock_by_location?.some(location => location.overstock) ?? false;
     if ((product.total_stock || 0) === 0) {
       return { label: 'Agotado', className: COLORS.badge.out };
     }
     if (product.needs_restock) {
       return { label: 'Stock bajo', className: COLORS.badge.low };
     }
-    return { label: 'Disponible', className: COLORS.badge.available };
+    if (overstock) {
+      return { label: 'Sobrestock', className: COLORS.badge.warning };
+    }
+    return { label: 'Stock normal', className: COLORS.badge.available };
+  };
+
+  const getLastMovementDays = (product: ProductWithStock) => {
+    const lastDate = product.stock_by_location
+      .map(location => location.update_date)
+      .filter(Boolean)
+      .sort()
+      .pop();
+    if (!lastDate) return null;
+    const diffMs = Date.now() - new Date(lastDate).getTime();
+    const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    return Number.isFinite(days) ? days : null;
   };
 
   const hasActiveFilters = Boolean(searchTerm || filterCategory || filterStock !== 'all');
@@ -700,7 +1043,9 @@ export const AdminProductsPage: React.FC = () => {
   // ========================================
 
   return (
-    <div className="min-h-screen bg-gray-50 px-4 py-6 lg:px-8">
+    <div className="min-h-screen bg-gray-50 admin-shell">
+      <AdminTopNav />
+      <div className="px-4 py-6 lg:px-8">
       {/* Header */}
       <div className={`mb-6 ${COLORS.card} p-6`}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -725,14 +1070,6 @@ export const AdminProductsPage: React.FC = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${COLORS.primaryOutline}`}
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Volver
-            </button>
             <button
               type="button"
               onClick={handleRefresh}
@@ -815,7 +1152,7 @@ export const AdminProductsPage: React.FC = () => {
               type="search"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Buscar por nombre, código de barras o descripción..."
+              placeholder="Buscar por nombre, código, proveedor o categoría..."
               className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
           </div>
@@ -889,6 +1226,7 @@ export const AdminProductsPage: React.FC = () => {
                     <th className="px-6 py-4">Categoría</th>
                     <th className="px-6 py-4">Stock</th>
                     <th className="px-6 py-4">Precio</th>
+                    <th className="px-6 py-4">Rotacion</th>
                     <th className="px-6 py-4">Estado</th>
                     <th className="px-6 py-4 text-right">Acciones</th>
                   </tr>
@@ -896,8 +1234,10 @@ export const AdminProductsPage: React.FC = () => {
                 <tbody className="divide-y divide-gray-100">
                   {paginatedProducts.map(product => {
                     const badge = getStockBadge(product);
+                    const lastDays = getLastMovementDays(product);
                     return (
-                      <tr key={product.id} className="transition-colors hover:bg-gray-50/60">
+                      <React.Fragment key={product.id}>
+                        <tr className="transition-colors hover:bg-gray-50/60">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-100">
@@ -922,14 +1262,19 @@ export const AdminProductsPage: React.FC = () => {
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex flex-col">
-                            <span className="font-bold text-gray-900">{product.total_stock || 0}</span>
+                            <span className="font-bold text-gray-900">
+                              {product.total_stock || 0} uds
+                            </span>
                             <span className="text-xs text-gray-500">
-                              {product.stock_by_location.length} ubicaciones
+                              {product.stock_by_location.length} ubicaciones · {product.total_stock || 0} uds
                             </span>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-sm font-semibold text-gray-900">
                           {formatCurrency(product.retail_price)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-600">
+                          {lastDays === null ? 'Sin movimiento' : `${lastDays} dias`}
                         </td>
                         <td className="px-6 py-4">
                           <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${badge.className}`}>
@@ -937,39 +1282,161 @@ export const AdminProductsPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="px-6 py-4">
-                          <div className="flex justify-end gap-2">
+                          <div className="relative flex justify-end" data-product-actions="true">
                             <button
                               type="button"
-                              onClick={() => handleViewLocations(product)}
-                              disabled={isModalTransitioning}
-                              className="rounded-lg border border-gray-300 p-2 text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                              title="Ver y editar ubicaciones y límites de stock"
+                              onClick={() => setOpenActionId(openActionId === product.id ? null : product.id)}
+                              className="inline-flex items-center rounded-lg border border-gray-300 p-2 text-gray-600 transition-colors hover:bg-gray-50"
+                              title="Acciones"
                             >
-                              <Eye className="h-4 w-4" />
+                              <MoreVertical className="h-4 w-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleEditProduct(product)}
-                              disabled={isModalTransitioning}
-                              className={`rounded-lg p-2 transition-colors ${COLORS.primary} disabled:opacity-50 disabled:cursor-not-allowed`}
-                              title="Editar producto"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </button>
-                            {(product.total_stock || 0) === 0 && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteProduct(product)}
-                                disabled={isModalTransitioning || loading}
-                                className={`rounded-lg p-2 transition-colors ${COLORS.danger} disabled:opacity-50 disabled:cursor-not-allowed`}
-                                title="Eliminar producto (solo disponible sin stock)"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
+                            {openActionId === product.id && (
+                              <div className="absolute right-0 top-10 z-10 w-52 rounded-lg border border-gray-200 bg-white shadow-lg">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleOpenQuickMovement(product);
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                >
+                                  <Warehouse className="h-4 w-4 text-gray-600" />
+                                  Ajustar stock
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleToggleExpanded(product);
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                >
+                                  <MapPin className="h-4 w-4 text-gray-600" />
+                                  Editar limites
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleViewLocations(product);
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                >
+                                  <Eye className="h-4 w-4 text-gray-600" />
+                                  Ver ubicaciones
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleEditProduct(product);
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                >
+                                  <Edit className="h-4 w-4 text-blue-600" />
+                                  Editar producto
+                                </button>
+                                {(product.total_stock || 0) === 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenActionId(null);
+                                      handleDeleteProduct(product);
+                                    }}
+                                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                    Eliminar producto
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                         </td>
-                      </tr>
+                        </tr>
+                        {expandedProductId === product.id && (
+                          <tr className="bg-gray-50/60">
+                            <td colSpan={7} className="px-6 py-4">
+                              <div className="rounded-lg border border-gray-200 bg-white p-4">
+                                <div className="mb-3 flex items-center justify-between">
+                                  <span className="text-sm font-semibold text-gray-700">
+                                    Editar limites por ubicacion
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setExpandedProductId(null)}
+                                    className="rounded-lg p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                                    title="Cerrar"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </button>
+                                </div>
+                                <div className="grid gap-3 md:grid-cols-2">
+                                  {product.stock_by_location.map(location => (
+                                    <div key={location.id} className="rounded-lg border border-gray-200 p-3">
+                                      <div className="mb-2 flex items-center justify-between">
+                                        <div>
+                                          <p className="text-sm font-semibold text-gray-900">{location.warehouse_name}</p>
+                                          <p className="text-xs text-gray-500">{location.warehouse_code}</p>
+                                        </div>
+                                        <span className="text-xs text-gray-500">
+                                          Stock: {location.current_stock}
+                                        </span>
+                                      </div>
+                                      <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                          <label className="text-xs text-gray-500">Min</label>
+                                          <input
+                                            type="number"
+                                            min="0"
+                                            value={locationEdits[location.id]?.min ?? ''}
+                                            onChange={e =>
+                                              setLocationEdits(prev => ({
+                                                ...prev,
+                                                [location.id]: {
+                                                  min: e.target.value,
+                                                  max: prev[location.id]?.max ?? ''
+                                                }
+                                              }))
+                                            }
+                                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="text-xs text-gray-500">Max</label>
+                                          <input
+                                            type="number"
+                                            min="0"
+                                            value={locationEdits[location.id]?.max ?? ''}
+                                            onChange={e =>
+                                              setLocationEdits(prev => ({
+                                                ...prev,
+                                                [location.id]: {
+                                                  min: prev[location.id]?.min ?? '',
+                                                  max: e.target.value
+                                                }
+                                              }))
+                                            }
+                                            className="mt-1 w-full rounded border border-gray-300 px-2 py-1 text-sm"
+                                          />
+                                        </div>
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveLocationLimits(location.id)}
+                                        className="mt-2 w-full rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                                      >
+                                        Guardar
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
@@ -1066,6 +1533,17 @@ export const AdminProductsPage: React.FC = () => {
           onUpdateLocation={handleUpdateLocation}
         />
       )}
+
+      {quickMovementOpen && selectedProduct && (
+        <QuickMovementModal
+          isOpen={quickMovementOpen}
+          onClose={handleCloseQuickMovement}
+          onSuccess={loadData}
+          product={selectedProduct}
+          locations={locations}
+        />
+      )}
+      </div>
     </div>
   );
 };

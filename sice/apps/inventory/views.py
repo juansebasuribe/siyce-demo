@@ -1,9 +1,13 @@
+import csv
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import models
 from django.db.models import F
 from django.db.models import Q
 from django_filters.rest_framework import DjangoFilterBackend
+from django.utils.dateparse import parse_date
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
+from django.http import HttpResponse
 from rest_framework import generics
 from rest_framework import serializers
 from rest_framework import status
@@ -160,9 +164,11 @@ class InventoryItemList(generics.ListCreateAPIView):
         quantity = validated_data.get('quantity', 0)
         min_quantity = validated_data.get('min_quantity', 0)
         max_quantity = validated_data.get('max_quantity', 0)
+        flooor = validated_data.get('floor', '')
         aisle = validated_data.get('aisle', '')
         shelf = validated_data.get('shelf', '')
         bin = validated_data.get('bin', '')
+        columnn = validated_data.get('column', '')
         
         # Verificar que tenemos producto y ubicación
         if not product:
@@ -188,12 +194,94 @@ class InventoryItemList(generics.ListCreateAPIView):
             quantity=quantity,
             min_quantity=min_quantity,
             max_quantity=max_quantity,
+            flooor=flooor,
             aisle=aisle,
             shelf=shelf,
-            bin=bin
+            bin=bin,
+            columnn=columnn,
         )
         
         return inventory_item
+
+
+class InventoryItemExport(APIView):
+    """
+    Exportar inventario completo en CSV (compatible con Excel)
+    """
+    permission_classes = [PermissionsByRole]
+
+    def get_queryset(self):
+        queryset = InventoryItemRepository.get_active_items().select_related('product', 'location')
+
+        location_id = self.request.query_params.get('location')
+        if location_id:
+            queryset = queryset.filter(location_id=location_id)
+
+        bar_code = self.request.query_params.get('product__bar_code')
+        if bar_code:
+            queryset = queryset.filter(product__bar_code=bar_code)
+
+        needs_restock = self.request.query_params.get('needs_restock')
+        if needs_restock and needs_restock.lower() in ['true', '1']:
+            queryset = queryset.filter(quantity__lte=models.F('min_quantity'))
+
+        overstock = self.request.query_params.get('overstock')
+        if overstock and overstock.lower() in ['true', '1']:
+            queryset = queryset.filter(quantity__gt=models.F('max_quantity')).exclude(max_quantity=0)
+
+        return queryset
+
+    def get(self, request):
+        items = self.get_queryset()
+
+        response = HttpResponse(content_type='text/csv; charset=utf-8')
+        filename = f"inventario-{timezone.now().strftime('%Y-%m-%d')}.csv"
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+
+        # BOM para Excel
+        response.write('\ufeff')
+
+        writer = csv.writer(response, delimiter=';')
+        writer.writerow([
+            'Producto',
+            'Codigo de barras',
+            'Ubicacion',
+            'Codigo ubicacion',
+            'Piso',
+            'Pasillo',
+            'Estante',
+            'Fila',
+            'Columna',
+            'Cantidad',
+            'Minimo',
+            'Maximo',
+            'Stock bajo',
+            'Sobrestock',
+            'Ultimo reabastecimiento',
+            'Ultima actualizacion'
+        ])
+
+        for item in items:
+            writer.writerow([
+                item.product.name if item.product else '',
+                item.product.bar_code if item.product else '',
+                item.location.name if item.location else '',
+                item.location.code if item.location else '',
+                item.flooor or '',
+                item.aisle or '',
+                item.shelf or '',
+                item.bin or '',
+                item.columnn or '',
+                item.quantity,
+                item.min_quantity,
+                item.max_quantity,
+                'Si' if item.needs_restock else 'No',
+                'Si' if item.overstock else 'No',
+                item.last_restocked.strftime('%Y-%m-%d %H:%M') if item.last_restocked else '',
+                item.update_date.strftime('%Y-%m-%d %H:%M') if item.update_date else ''
+            ])
+
+        return response
 
 
 class InventoryItemDetail(APIView):
@@ -333,7 +421,7 @@ class InventoryMovementList(BaseInventoryAPIView):
         'reference_number', 'movement_code', 'notes',
         'from_location__code', 'to_location__code'
     ]
-    ordering_fields = ['creation_date', 'update_date', 'quantity']
+    ordering_fields = ['creation_date', 'update_date', 'quantity', 'movement_type', 'from_location__name']
     ordering = ['-creation_date']
     
     def get_queryset(self):
@@ -371,6 +459,18 @@ class InventoryMovementList(BaseInventoryAPIView):
         try:
             # Obtener queryset base
             movements = InventoryMovementRepository.get_all_movements()
+
+            # Filtro por rango de fechas (creation_date)
+            date_from = request.query_params.get('date_from')
+            date_to = request.query_params.get('date_to')
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from:
+                    movements = movements.filter(creation_date__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to:
+                    movements = movements.filter(creation_date__date__lte=parsed_to)
             
             # Aplicar filtros
             for backend in list(self.filter_backends):
@@ -475,7 +575,7 @@ class InventoryMovementByProduct(BaseInventoryAPIView):
     # Configuración de filtros específicos para esta vista
     filterset_fields = ['movement_type', 'barcode_scanned']
     search_fields = ['reference_number', 'movement_code', 'notes']
-    ordering_fields = ['creation_date', 'update_date', 'quantity']
+    ordering_fields = ['creation_date', 'update_date', 'quantity', 'movement_type', 'from_location__name']
     ordering = ['-creation_date']
     
     def get_serializer(self, *args, **kwargs):
@@ -519,6 +619,18 @@ class InventoryMovementByProduct(BaseInventoryAPIView):
             
             # Obtener movimientos usando el repository
             movements = InventoryMovementRepository.get_movements_by_product_barcode(code_bar)
+
+            # Filtro por rango de fechas (creation_date)
+            date_from = request.query_params.get('date_from')
+            date_to = request.query_params.get('date_to')
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from:
+                    movements = movements.filter(creation_date__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to:
+                    movements = movements.filter(creation_date__date__lte=parsed_to)
             
             # Aplicar filtros si existen
             movements = self.filter_queryset(movements)
@@ -544,7 +656,7 @@ class InventoryMovementByLocation(BaseInventoryAPIView):
         'product__name', 'product__bar_code', 
         'reference_number', 'movement_code', 'notes'
     ]
-    ordering_fields = ['creation_date', 'update_date', 'quantity']
+    ordering_fields = ['creation_date', 'update_date', 'quantity', 'movement_type', 'from_location__name']
     ordering = ['-creation_date']
     
     def get_serializer(self, *args, **kwargs):
@@ -571,6 +683,18 @@ class InventoryMovementByLocation(BaseInventoryAPIView):
             
             # Obtener movimientos usando el repository
             movements = self.get_queryset()
+
+            # Filtro por rango de fechas (creation_date)
+            date_from = request.query_params.get('date_from')
+            date_to = request.query_params.get('date_to')
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from:
+                    movements = movements.filter(creation_date__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to:
+                    movements = movements.filter(creation_date__date__lte=parsed_to)
             
             # Aplicar filtros
             movements = self.filter_queryset(movements)
@@ -739,7 +863,7 @@ class InventoryProductLocationView(BaseInventoryAPIView):
         'location__name', 'location__code',
         'aisle', 'shelf', 'bin'
     ]
-    ordering_fields = ['product__name', 'location__name', 'aisle', 'shelf', 'bin', 'quantity']
+    ordering_fields = ['product__name', 'location__name', 'flooor', 'aisle', 'shelf', 'bin', 'columnn', 'quantity']
     ordering = ['location__name', 'aisle', 'shelf', 'bin']
     
     def get_serializer_class(self):
@@ -753,7 +877,7 @@ class InventoryProductLocationView(BaseInventoryAPIView):
             'product', 'location'
         ).filter(
             active=True
-        ).order_by('location__name', 'aisle', 'shelf', 'bin')
+        ).order_by('location__name', 'flooor', 'aisle', 'shelf', 'bin', 'columnn')
     
     def get(self, request):
         """

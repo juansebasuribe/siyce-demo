@@ -131,12 +131,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           onError={handleImageError}
         />
 
-        {/* Badge de descuento */}
+        {/* Badge de descuento
         {discountPercentage && (
           <div className="absolute top-2 left-2 bg-red-500 text-white px-2 py-1 rounded-md text-sm font-semibold">
             -{discountPercentage}%
           </div>
-        )}
+        )} 
+         */}
 
         {/* Badge de estado */}
         <div className={`absolute top-2 right-2 px-2 py-1 rounded-md text-xs font-medium ${
