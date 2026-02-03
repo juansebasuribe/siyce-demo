@@ -189,6 +189,7 @@ interface InventoryStats {
 
 const INVENTORY_ENDPOINTS = {
   ITEMS: '/api/inventory/v1/items/',
+  ITEMS_EXPORT: '/api/inventory/v1/items/export/',
   ITEM_DETAIL: (id: number) => `/api/inventory/v1/items/${id}/`,
   ITEM_UPDATE_QUANTITY: (id: number) => `/api/inventory/v1/items/${id}/update-quantity/`,
   LOW_STOCK: '/api/inventory/v1/items/low-stock/',
@@ -364,6 +365,30 @@ export class InventoryService {
     }
   }
 
+
+
+  /**
+   * Descargar inventario completo en CSV (compatible con Excel)
+   */
+  async downloadInventoryExport(): Promise<void> {
+    try {
+      const blob = await apiClient.get<Blob>(INVENTORY_ENDPOINTS.ITEMS_EXPORT, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `inventario-${today}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Error al exportar inventario:', error);
+      throw new Error('No se pudo descargar el archivo de inventario.');
+    }
+  }
   /**
    * Obtiene un item de inventario por ID
    */

@@ -1,147 +1,50 @@
-﻿import React, { useState, useCallback, useEffect, useMemo, lazy, Suspense } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Portal } from '../shared/components';
-import { useAuth } from '../shared/stores';
+import { AlertTriangle, LogOut, Package, ShoppingCart, X } from 'lucide-react';
 import AdminTopNav from '../shared/components/layout/AdminTopNav';
-import { 
-  Package, 
-  Warehouse, 
-  Users, 
-  ShoppingCart, 
-  BarChart3, 
-  Settings,
-  TrendingUp,
-  AlertTriangle,
-  Plus,
-  Download,
-  X,
-  MapPin,
-  LogOut
-} from 'lucide-react';
-
-// Importaciones estáticas (componentes ligeros)
-import { ProviderList } from '../features/providers/components';
+import { useAuth } from '../shared/stores';
+import { inventoryService } from '../features/products/services/inventoryService';
 import { LocationManager, WarehouseAssignmentManager } from '../features/warehouse/components';
-import { CartSidebar } from '../features/cart/components';
-
-// Lazy loading de componentes pesados (con named exports)
-const ProductCreateModal = lazy(() => 
-  import('../features/products/components/ProductCreateModal').then(module => ({ default: module.ProductCreateModal }))
-);
-const ProductEditModal = lazy(() => 
-  import('../features/products/components/ProductEditModal').then(module => ({ default: module.ProductEditModal }))
-);
-const CategoryCreateModal = lazy(() => 
-  import('../features/categories/components/CategoryCreateModal').then(module => ({ default: module.CategoryCreateModal }))
-);
-const ProviderCreateModal = lazy(() => 
-  import('../features/providers/components/ProviderCreateModal').then(module => ({ default: module.ProviderCreateModal }))
-);
-const ProviderEditModal = lazy(() => 
-  import('../features/providers/components/ProviderEditModal').then(module => ({ default: module.ProviderEditModal }))
-);
-const UserCreateModal = lazy(() => 
-  import('../features/auth/components/UserCreateModal').then(module => ({ default: module.UserCreateModal }))
-);
-const UserEditModal = lazy(() => 
-  import('../features/auth/components/UserEditModal').then(module => ({ default: module.UserEditModal }))
-);
-const UserList = lazy(() => 
-  import('../features/auth/components/UserList').then(module => ({ default: module.UserList }))
-);
-
-// Loading fallback
-const LoadingSpinner = () => (
-  <div className="flex items-center justify-center p-8">
-    <div className="animate-spin w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full" />
-  </div>
-);
 
 interface DashboardMetrics {
   totalProducts: number;
-  totalCategories: number;
-  totalProviders: number;
-  lowStockItems: number;
   totalOrders: number;
   pendingOrders: number;
   deliveredOrders: number;
-  revenue: number;
 }
 
+interface DashboardInventoryItem {
+  product_name: string;
+  warehouse_name: string;
+  current_stock: number;
+  needs_restock?: boolean;
+  overstock?: boolean;
+  total_value?: number;
+  unit_cost?: number;
+}
+
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+  }).format(Number.isFinite(value) ? value : 0);
+
 const MainDashboardPage: React.FC = () => {
-  // Estados básicos
   const navigate = useNavigate();
   const location = useLocation();
   const { logout } = useAuth();
-  const [activeSection, setActiveSection] = useState<string>('overview');
-  const [cartOpen, setCartOpen] = useState(false);
   const [sectionModal, setSectionModal] = useState<'locations' | 'assignments' | null>(null);
-  
-  // Estados de modales
-  const [showCreateProductModal, setShowCreateProductModal] = useState(false);
-  const [showEditProductModal, setShowEditProductModal] = useState(false);
-  const [productToEdit, setProductToEdit] = useState<any>(null);
-  const [showCreateCategoryModal, setShowCreateCategoryModal] = useState(false);
-  const [showCreateProviderModal, setShowCreateProviderModal] = useState(false);
-  const [showEditProviderModal, setShowEditProviderModal] = useState(false);
-  const [providerToEdit, setProviderToEdit] = useState<any>(null);
-  const [showCreateUserModal, setShowCreateUserModal] = useState(false);
-  const [showEditUserModal, setShowEditUserModal] = useState(false);
-  const [userToEdit, setUserToEdit] = useState<any>(null);
-  
-  // Control de refresh
-  const [refreshKey, setRefreshKey] = useState(0);
 
-  // Métricas del dashboard
+  const [inventoryItems, setInventoryItems] = useState<DashboardInventoryItem[]>([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
   const [dashboardMetrics, setDashboardMetrics] = useState<DashboardMetrics>({
     totalProducts: 0,
-    totalCategories: 0,
-    totalProviders: 0,
-    lowStockItems: 0,
     totalOrders: 0,
     pendingOrders: 0,
     deliveredOrders: 0,
-    revenue: 0,
   });
-
-  // Cargar métricas solo una vez
-  useEffect(() => {
-    let mounted = true;
-    
-    const loadMetrics = async () => {
-      try {
-        // Importar el servicio de dashboard
-        const { dashboardService } = await import('../features/dashboard/services/dashboardService');
-
-        // Obtener todas las métricas reales del backend
-        const metrics = await dashboardService.getDashboardMetrics();
-
-        if (mounted) {
-          setDashboardMetrics(metrics);
-        }
-      } catch (error) {
-        console.error('Error loading dashboard metrics:', error);
-        // En caso de error, mantener valores en 0
-        if (mounted) {
-          setDashboardMetrics({
-            totalProducts: 0,
-            totalCategories: 0,
-            totalProviders: 0,
-            lowStockItems: 0,
-            totalOrders: 0,
-            pendingOrders: 0,
-            deliveredOrders: 0,
-            revenue: 0,
-          });
-        }
-      }
-    };
-
-    loadMetrics();
-    
-    return () => { mounted = false; };
-  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -149,450 +52,270 @@ const MainDashboardPage: React.FC = () => {
 
     if (section === 'locations' || section === 'assignments') {
       setSectionModal(section);
-      setActiveSection('overview');
       return;
     }
-
     setSectionModal(null);
-    if (section) {
-      setActiveSection(section);
-    }
   }, [location.search]);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadInventory = async () => {
+      setInventoryLoading(true);
+      try {
+        const response = await inventoryService.getInventoryItems({ page_size: 1000 });
+        if (mounted) {
+          setInventoryItems(response.results || []);
+          setDashboardMetrics(prev => ({
+            ...prev,
+            totalProducts: response.results?.length || 0,
+          }));
+        }
+      } catch (error) {
+        console.error('Error loading inventory items:', error);
+        if (mounted) {
+          setInventoryItems([]);
+        }
+      } finally {
+        if (mounted) {
+          setInventoryLoading(false);
+        }
+      }
+    };
+
+    loadInventory();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadMetrics = async () => {
+      try {
+        const { dashboardService } = await import('../features/dashboard/services/dashboardService');
+        const metrics = await dashboardService.getDashboardMetrics();
+        if (mounted) {
+          setDashboardMetrics({
+            totalProducts: metrics.totalProducts,
+            totalOrders: metrics.totalOrders,
+            pendingOrders: metrics.pendingOrders,
+            deliveredOrders: metrics.deliveredOrders,
+          });
+        }
+      } catch (error) {
+        console.error('Error loading dashboard metrics:', error);
+      }
+    };
+    loadMetrics();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const inventorySummary = useMemo(() => {
+    const lowStock = inventoryItems.filter(item => item.needs_restock).length;
+    const outOfStock = inventoryItems.filter(item => item.current_stock === 0).length;
+    const overStock = inventoryItems.filter(item => item.overstock).length;
+    const normalStock = inventoryItems.filter(
+      item => item.current_stock > 0 && !item.needs_restock && !item.overstock
+    ).length;
+    const totalValue = inventoryItems.reduce((sum, item) => {
+      const value =
+        typeof item.total_value === 'number'
+          ? item.total_value
+          : typeof item.unit_cost === 'number'
+            ? item.unit_cost * (item.current_stock || 0)
+            : 0;
+      return sum + value;
+    }, 0);
+
+    const lowStockTop = inventoryItems
+      .filter(item => item.needs_restock)
+      .sort((a, b) => a.current_stock - b.current_stock)
+      .slice(0, 5);
+
+    const overStockTop = inventoryItems
+      .filter(item => item.overstock)
+      .sort((a, b) => b.current_stock - a.current_stock)
+      .slice(0, 5);
+
+    return {
+      lowStock,
+      outOfStock,
+      overStock,
+      normalStock,
+      totalValue,
+      lowStockTop,
+      overStockTop,
+    };
+  }, [inventoryItems]);
+
+  const inventoryStateChart = useMemo(() => {
+    const total =
+      inventorySummary.lowStock +
+      inventorySummary.outOfStock +
+      inventorySummary.overStock +
+      inventorySummary.normalStock;
+    const getPercent = (value: number) => (total > 0 ? (value / total) * 100 : 0);
+    return [
+      { label: 'Normal', value: inventorySummary.normalStock, color: 'bg-green-500', percent: getPercent(inventorySummary.normalStock) },
+      { label: 'Stock bajo', value: inventorySummary.lowStock, color: 'bg-amber-500', percent: getPercent(inventorySummary.lowStock) },
+      { label: 'Agotados', value: inventorySummary.outOfStock, color: 'bg-red-500', percent: getPercent(inventorySummary.outOfStock) },
+      { label: 'Sobrestock', value: inventorySummary.overStock, color: 'bg-purple-500', percent: getPercent(inventorySummary.overStock) },
+    ];
+  }, [inventorySummary]);
 
   const handleCloseSectionModal = () => {
     setSectionModal(null);
     navigate('/panel');
   };
 
-  // Handlers memoizados
-  const handleCloseEditProductModal = useCallback(() => {
-    setShowEditProductModal(false);
-    setProductToEdit(null);
-  }, []);
-
-  const handleProductUpdated = useCallback(() => {
-
-    // Cerrar modal de forma síncrona para que React retire el árbol del modal
-    try {
-      flushSync(() => {
-        setShowEditProductModal(false);
-        setProductToEdit(null);
-      });
-    } catch (e) {
-      // En entornos donde flushSync no tenga efecto, caeremos al fallback
-      console.warn('[MainDashboardPage] flushSync falló, usando fallback', e);
-      setShowEditProductModal(false);
-      setProductToEdit(null);
-    }
-
-    // Forzar desmontaje del listado y refrescar de forma ordenada
-    setRefreshKey(prev => {
-      const next = prev + 1;
-      return next;
-    });
-  }, []);
-
-  // Handlers para usuarios
-  const handleEditUser = useCallback((user: any) => {
-    setUserToEdit(user);
-    setShowEditUserModal(true);
-  }, []);
-
-  const handleUserCreated = useCallback(() => {
-    setRefreshKey(prev => prev + 1);
-    setShowCreateUserModal(false);
-  }, []);
-
-  const handleUserUpdated = useCallback(() => {
-    setRefreshKey(prev => prev + 1);
-    setShowEditUserModal(false);
-    setUserToEdit(null);
-  }, []);
-
-  // Configuración de secciones (solo metadata)
-  const sectionsConfig = useMemo(() => [
-    {
-      id: 'overview',
-      name: 'Resumen',
-      icon: BarChart3,
-      color: 'text-blue-600',
-      bgColor: 'bg-blue-50',
-      description: 'Vista general del sistema',
-    },
-    {
-      id: 'products',
-      name: 'Productos',
-      icon: Package,
-      color: 'text-green-600',
-      bgColor: 'bg-green-50',
-      description: 'Gestión completa de productos',
-    },
-    {
-      id: 'inventory',
-      name: 'Inventario',
-      icon: Warehouse,
-      color: 'text-purple-600',
-      bgColor: 'bg-purple-50',
-      description: 'Control completo de stock y ubicaciones',
-    },
-    {
-      id: 'categories',
-      name: 'Categorías',
-      icon: Settings,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50',
-      description: 'Gestión de categorías de productos',
-    },
-    {
-      id: 'providers',
-      name: 'Proveedores',
-      icon: Users,
-      color: 'text-orange-600',
-      bgColor: 'bg-orange-50',
-      description: 'Gestión de proveedores',
-    },
-    {
-      id: 'users',
-      name: 'Equipo',
-      icon: Users,
-      color: 'text-cyan-600',
-      bgColor: 'bg-cyan-50',
-      description: 'Gestión de usuarios y vendedores',
-    },
-    {
-      id: 'orders',
-      name: 'Órdenes',
-      icon: ShoppingCart,
-      color: 'text-pink-600',
-      bgColor: 'bg-pink-50',
-      description: 'Gestión de órdenes',
-    },
-    {
-      id: 'locations',
-      name: 'Ubicaciones',
-      icon: MapPin,
-      color: 'text-indigo-600',
-      bgColor: 'bg-indigo-50',
-      description: 'Gestión de ubicaciones del almacén',
-    },
-    {
-      id: 'assignments',
-      name: 'Asignaciones',
-      icon: Users,
-      color: 'text-teal-600',
-      bgColor: 'bg-teal-50',
-      description: 'Asignar vendedores a bodegas',
-    }
-  ], []);
-
-  // Renderizar sección activa (SOLO UNA A LA VEZ)
-  const renderActiveSection = () => {
-    switch (activeSection) {
-      case 'overview':
-        return (
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <h2 className="text-3xl font-bold text-gray-900">Panel de Control TITA</h2>
-              <button className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2">
-                <Download size={16} />
-                <span>Exportar Reporte</span>
-              </button>
-            </div>
-            
-            {/* Métricas principales */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Total Productos</p>
-                    <p className="text-2xl font-bold text-gray-900">{dashboardMetrics.totalProducts.toLocaleString()}</p>
-                  </div>
-                  <Package className="w-8 h-8 text-blue-600" />
-                </div>
-                <p className="text-xs text-green-600 mt-2">↗ +12% este mes</p>
-              </div>
-              
-              <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Stock Bajo</p>
-                    <p className="text-2xl font-bold text-orange-600">{dashboardMetrics.lowStockItems}</p>
-                  </div>
-                  <AlertTriangle className="w-8 h-8 text-orange-600" />
-                </div>
-                <p className="text-xs text-orange-600 mt-2">Requiere atención</p>
-              </div>
-              
-              <button
-                onClick={() => navigate('/panel/orders')}
-                className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 hover:shadow-md hover:border-green-200 transition-all text-left cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Órdenes Pendientes</p>
-                    <p className="text-2xl font-bold text-green-600">{dashboardMetrics.pendingOrders}</p>
-                  </div>
-                  <ShoppingCart className="w-8 h-8 text-green-600" />
-                </div>
-                <p className="text-xs text-gray-500 mt-2">{dashboardMetrics.totalOrders} total</p>
-                <p className="text-xs text-green-600 mt-1 font-medium">→ Click para gestionar</p>
-              </button>
-              
-              <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600">Ingresos</p>
-                    <p className="text-2xl font-bold text-purple-600">${dashboardMetrics.revenue.toLocaleString()}</p>
-                  </div>
-                  <TrendingUp className="w-8 h-8 text-purple-600" />
-                </div>
-                <p className="text-xs text-purple-600 mt-2">↗ +8% este mes</p>
-              </div>
-            </div>
-            
-            {/* Estadísticas adicionales */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 border border-blue-200">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-blue-900">Estado del Inventario</h4>
-                  <Package className="w-5 h-5 text-blue-600" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-blue-700">Total productos:</span>
-                    <span className="font-bold text-blue-900">{dashboardMetrics.totalProducts}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-blue-700">Con stock bajo:</span>
-                    <span className="font-bold text-orange-600">{dashboardMetrics.lowStockItems}</span>
-                  </div>
-                  <div className="w-full bg-blue-200 rounded-full h-2 mt-3">
-                    <div 
-                      className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                      style={{ 
-                        width: dashboardMetrics.totalProducts > 0 
-                          ? `${Math.max(5, 100 - (dashboardMetrics.lowStockItems / dashboardMetrics.totalProducts * 100))}%` 
-                          : '100%' 
-                      }}
-                    />
-                  </div>
-                  <p className="text-xs text-blue-600 text-right mt-1">
-                    {dashboardMetrics.totalProducts > 0 
-                      ? `${((1 - dashboardMetrics.lowStockItems / dashboardMetrics.totalProducts) * 100).toFixed(1)}% saludable`
-                      : 'Sin datos'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-gradient-to-br from-green-50 to-green-100 rounded-xl p-6 border border-green-200">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-green-900">Estado de Órdenes</h4>
-                  <ShoppingCart className="w-5 h-5 text-green-600" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-green-700">Total órdenes:</span>
-                    <span className="font-bold text-green-900">{dashboardMetrics.totalOrders}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-green-700">Pendientes:</span>
-                    <span className="font-bold text-amber-600">{dashboardMetrics.pendingOrders}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-green-700">Entregadas:</span>
-                    <span className="font-bold text-green-600">{dashboardMetrics.deliveredOrders}</span>
-                  </div>
-                  <div className="w-full bg-green-200 rounded-full h-2 mt-3">
-                    <div 
-                      className="bg-green-600 h-2 rounded-full transition-all duration-300"
-                      style={{ 
-                        width: dashboardMetrics.totalOrders > 0 
-                          ? `${(dashboardMetrics.deliveredOrders / dashboardMetrics.totalOrders * 100)}%` 
-                          : '0%' 
-                      }}
-                    />
-                  </div>
-                  <p className="text-xs text-green-600 text-right mt-1">
-                    {dashboardMetrics.totalOrders > 0 
-                      ? `${((dashboardMetrics.deliveredOrders / dashboardMetrics.totalOrders) * 100).toFixed(1)}% completadas`
-                      : 'Sin órdenes'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl p-6 border border-purple-200">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-sm font-semibold text-purple-900">Catálogo</h4>
-                  <BarChart3 className="w-5 h-5 text-purple-600" />
-                </div>
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-purple-700">Categorías:</span>
-                    <span className="font-bold text-purple-900">{dashboardMetrics.totalCategories}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-purple-700">Proveedores:</span>
-                    <span className="font-bold text-purple-900">{dashboardMetrics.totalProviders}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-purple-700">Productos:</span>
-                    <span className="font-bold text-purple-900">{dashboardMetrics.totalProducts}</span>
-                  </div>
-                  <div className="mt-3 p-2 bg-purple-200 rounded-lg">
-                    <p className="text-xs text-purple-800 text-center font-medium">
-                      {dashboardMetrics.totalCategories > 0 
-                        ? `${(dashboardMetrics.totalProducts / dashboardMetrics.totalCategories).toFixed(1)} productos/categoría`
-                        : 'Crea categorías primero'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'providers':
-        return (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
-              <div>
-                <h2 className="text-3xl font-bold text-gray-900">Gestión de Proveedores</h2>
-                <p className="text-gray-600 mt-1">Control de proveedores y calificaciones</p>
-              </div>
-              <button 
-                onClick={() => setShowCreateProviderModal(true)}
-                className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition-colors flex items-center space-x-2"
-              >
-                <Plus size={16} />
-                <span>Nuevo Proveedor</span>
-              </button>
-            </div>
-            
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-semibold">Lista de Proveedores</h3>
-              </div>
-              <div className="p-6">
-                <ProviderList
-                  onProviderEdit={(provider) => {
-                    setProviderToEdit(provider);
-                    setShowEditProviderModal(true);
-                  }}
-                  onProviderSelect={(provider) => {
-                    setProviderToEdit(provider);
-                    setShowEditProviderModal(true);
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'users':
-        return (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
-              <div>
-                <h2 className="text-3xl font-bold text-gray-900">Gestión de Equipo</h2>
-                <p className="text-gray-600 mt-1">Control de usuarios y vendedores</p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <button 
-                  onClick={() => setShowCreateUserModal(true)}
-                  className="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition-colors flex items-center space-x-2"
-                >
-                  <Plus size={16} />
-                  <span>Nuevo Usuario</span>
-                </button>
-              </div>
-            </div>
-            
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-              <div className="p-6 border-b border-gray-100">
-                <h3 className="text-lg font-semibold">Lista de Usuarios</h3>
-              </div>
-              <div className="p-6">
-                <Suspense fallback={<LoadingSpinner />}>
-                  <UserList
-                    refreshKey={refreshKey}
-                    onUserEdit={handleEditUser}
-                  />
-                </Suspense>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'locations':
-        return <LocationManager />;
-
-      case 'assignments':
-        return <WarehouseAssignmentManager />;
-
-      default:
-        return null;
-    }
-  };
-
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 md:pl-64">
+    <div className="min-h-screen bg-gray-50 admin-shell">
       <AdminTopNav />
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-sm shadow-sm border-b border-gray-200/50 sticky top-0 z-40">
-        <div className="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-4">
-              <div className="w-8 h-8 bg-gradient-to-r from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-                <Package className="w-5 h-5 text-white" />
+      <div className="px-4 py-6 lg:px-8 space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Panel principal</h1>
+            <p className="text-sm text-gray-500">Resumen ejecutivo del inventario</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              navigate('/auth/login', { replace: true });
+            }}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+          >
+            <LogOut className="h-4 w-4" />
+            Cerrar sesión
+          </button>
+        </div>
+
+        {/* KPIs */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total productos</p>
+            <p className="mt-1 text-2xl font-bold text-gray-900">{dashboardMetrics.totalProducts}</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Stock bajo</p>
+            <p className="mt-1 text-2xl font-bold text-amber-600">{inventorySummary.lowStock}</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Agotados</p>
+            <p className="mt-1 text-2xl font-bold text-red-600">{inventorySummary.outOfStock}</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Sobrestock</p>
+            <p className="mt-1 text-2xl font-bold text-purple-600">{inventorySummary.overStock}</p>
+          </div>
+          <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Valor inventario</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-600">
+              {formatCurrency(inventorySummary.totalValue)}
+            </p>
+          </div>
+        </div>
+
+        {/* Inventario por estado + alertas */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Inventario por estado</h3>
+              <span className="text-xs text-gray-500">
+                {inventoryLoading ? 'Cargando...' : 'Actualizado'}
+              </span>
+            </div>
+            <div className="space-y-3">
+              {inventoryStateChart.map(item => (
+                <div key={item.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-sm text-gray-600">
+                    <span>{item.label}</span>
+                    <span className="font-semibold text-gray-900">{item.value}</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-gray-100">
+                    <div
+                      className={`h-2 rounded-full ${item.color}`}
+                      style={{ width: `${Math.max(2, item.percent)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Alertas críticas</h3>
+            <div className="grid gap-4">
+              <div>
+                <p className="text-sm font-semibold text-amber-600 mb-2">Top 5 stock bajo</p>
+                {inventorySummary.lowStockTop.length === 0 ? (
+                  <p className="text-sm text-gray-500">Sin alertas de stock bajo.</p>
+                ) : (
+                  <ul className="space-y-2 text-sm text-gray-700">
+                    {inventorySummary.lowStockTop.map(item => (
+                      <li key={`${item.product_name}-${item.warehouse_name}`} className="flex justify-between">
+                        <span className="font-medium">{item.product_name}</span>
+                        <span className="text-gray-500">
+                          {item.current_stock} uds · {item.warehouse_name}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
               <div>
-                <h1 className="text-xl font-bold text-gray-900">
-                  Panel Administrativo TITA
-                </h1>
-                <p className="text-xs text-gray-500">Sistema de Inventario Comercializadora</p>
-              </div>
-            </div>
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={() => setCartOpen(true)}
-                className="relative p-2 text-gray-600 hover:text-gray-900 transition-colors hover:bg-gray-100 rounded-lg"
-              >
-                <ShoppingCart className="w-5 h-5" />
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-4 w-4 flex items-center justify-center">
-                  0
-                </span>
-              </button>
-              <button
-                onClick={() => {
-                  logout();
-                  navigate('/auth/login', { replace: true });
-                }}
-                className="flex items-center space-x-2 px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Cerrar sesión</span>
-              </button>
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 bg-gradient-to-r from-orange-400 to-pink-400 rounded-full flex items-center justify-center">
-                  <span className="text-xs font-medium text-white">AD</span>
-                </div>
-                <div className="text-sm">
-                  <p className="font-medium text-gray-900">Administrador</p>
-                  <p className="text-xs text-gray-500">admin@tita.com</p>
-                </div>
+                <p className="text-sm font-semibold text-purple-600 mb-2">Top 5 sobrestock</p>
+                {inventorySummary.overStockTop.length === 0 ? (
+                  <p className="text-sm text-gray-500">Sin alertas de sobrestock.</p>
+                ) : (
+                  <ul className="space-y-2 text-sm text-gray-700">
+                    {inventorySummary.overStockTop.map(item => (
+                      <li key={`${item.product_name}-${item.warehouse_name}`} className="flex justify-between">
+                        <span className="font-medium">{item.product_name}</span>
+                        <span className="text-gray-500">
+                          {item.current_stock} uds · {item.warehouse_name}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           </div>
         </div>
-      </header>
 
-      <div className="w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10 py-8">
-        <div className="flex flex-col">
-          <main className="w-full space-y-8">
-            <div className="bg-white/60 backdrop-blur-sm rounded-xl border border-gray-200/50 overflow-x-hidden overflow-y-auto">
-              {renderActiveSection()}
+        {/* Órdenes */}
+        <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Órdenes</h3>
+              <p className="text-sm text-gray-500">Resumen rápido del flujo de ventas</p>
             </div>
-          </main>
+            <button
+              type="button"
+              onClick={() => navigate('/panel/orders')}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              <ShoppingCart className="h-4 w-4" />
+              Ver órdenes
+            </button>
+          </div>
+          <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-lg border border-gray-100 p-4">
+              <p className="text-xs text-gray-500 uppercase">Total</p>
+              <p className="text-2xl font-bold text-gray-900">{dashboardMetrics.totalOrders}</p>
+            </div>
+            <div className="rounded-lg border border-gray-100 p-4">
+              <p className="text-xs text-gray-500 uppercase">Pendientes</p>
+              <p className="text-2xl font-bold text-amber-600">{dashboardMetrics.pendingOrders}</p>
+            </div>
+            <div className="rounded-lg border border-gray-100 p-4">
+              <p className="text-xs text-gray-500 uppercase">Entregadas</p>
+              <p className="text-2xl font-bold text-green-600">{dashboardMetrics.deliveredOrders}</p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -624,121 +347,8 @@ const MainDashboardPage: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* Cart Sidebar */}
-      <CartSidebar
-        isOpen={cartOpen}
-        onClose={() => setCartOpen(false)}
-        onCheckout={() => {
-          setCartOpen(false);
-        }}
-        
-      />
-
-      {/* Modales con Lazy Loading */}
-      {showCreateProductModal && (
-        <Suspense fallback={null}>
-          <ProductCreateModal
-            isOpen={showCreateProductModal}
-            onClose={() => setShowCreateProductModal(false)}
-            onProductCreated={(product: any) => {
-              setShowCreateProductModal(false);
-              setRefreshKey(prev => prev + 1);
-            }}
-          />
-        </Suspense>
-      )}
-
-      {showCreateCategoryModal && (
-        <Suspense fallback={null}>
-          <CategoryCreateModal
-            isOpen={showCreateCategoryModal}
-            onClose={() => setShowCreateCategoryModal(false)}
-            onCategoryCreated={(category: any) => {
-              setShowCreateCategoryModal(false);
-              // Usar setTimeout para evitar conflictos con el cierre del modal
-              setTimeout(() => {
-                setRefreshKey(prev => prev + 1);
-              }, 100);
-            }}
-          />
-        </Suspense>
-      )}
-
-      {showCreateProviderModal && (
-        <Suspense fallback={null}>
-          <ProviderCreateModal
-            isOpen={showCreateProviderModal}
-            onClose={() => setShowCreateProviderModal(false)}
-            onProviderCreated={(provider: any) => {
-              setShowCreateProviderModal(false);
-              // Usar setTimeout para evitar conflictos con el cierre del modal
-              setTimeout(() => {
-                setRefreshKey(prev => prev + 1);
-              }, 100);
-            }}
-          />
-        </Suspense>
-      )}
-
-      {showEditProviderModal && (
-        <Suspense fallback={null}>
-          <ProviderEditModal
-            isOpen={showEditProviderModal}
-            onClose={() => {
-              setShowEditProviderModal(false);
-              setProviderToEdit(null);
-            }}
-            provider={providerToEdit}
-            onProviderUpdated={(provider: any) => {
-              setShowEditProviderModal(false);
-              setProviderToEdit(null);
-              setRefreshKey(prev => prev + 1);
-            }}
-          />
-        </Suspense>
-      )}
-
-      {showCreateUserModal && (
-        <Suspense fallback={null}>
-          <UserCreateModal
-            isOpen={showCreateUserModal}
-            onClose={() => setShowCreateUserModal(false)}
-            onSuccess={handleUserCreated}
-          />
-        </Suspense>
-      )}
-
-      {showEditUserModal && (
-        <Suspense fallback={null}>
-          <UserEditModal
-            isOpen={showEditUserModal}
-            onClose={() => {
-              setShowEditUserModal(false);
-              setUserToEdit(null);
-            }}
-            user={userToEdit}
-            onSuccess={handleUserUpdated}
-          />
-        </Suspense>
-      )}
-
-      {showEditProductModal && (
-        <Suspense fallback={null}>
-          <Portal>
-            <ProductEditModal
-              isOpen={showEditProductModal}
-              onClose={handleCloseEditProductModal}
-              product={productToEdit}
-              onProductUpdated={handleProductUpdated}
-            />
-          </Portal>
-        </Suspense>
-      )}
     </div>
   );
 };
 
 export default MainDashboardPage;
-
-

@@ -28,7 +28,8 @@ export const CategoryCreateModal: React.FC<CategoryCreateModalProps> = ({
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const nextValue = name === 'name' ? value.toUpperCase() : value;
+    setFormData(prev => ({ ...prev, [name]: nextValue }));
     // Limpiar error del campo al escribir
     if (errors[name]) {
       setErrors(prev => ({ ...prev, [name]: '' }));

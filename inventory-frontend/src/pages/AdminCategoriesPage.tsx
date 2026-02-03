@@ -149,7 +149,7 @@ export const AdminCategoriesPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 md:pl-64">
+    <div className="min-h-screen bg-gray-50 admin-shell">
       <AdminTopNav />
       {/* Header con navegación */}
       <div className="bg-white shadow-sm border-b border-gray-200">
@@ -365,7 +365,7 @@ export const AdminCategoriesPage: React.FC = () => {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
                   className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 ${
                     errors.name ? 'border-red-300' : 'border-gray-300'
                   }`}
@@ -452,7 +452,7 @@ export const AdminCategoriesPage: React.FC = () => {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value.toUpperCase() })}
                   className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 ${
                     errors.name ? 'border-red-300' : 'border-gray-300'
                   }`}

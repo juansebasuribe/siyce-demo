@@ -1,6 +1,7 @@
 # apps/inventory/urls.py
 from django.urls import path
 from apps.inventory.views import InventoryItemDetail
+from apps.inventory.views import InventoryItemExport
 from apps.inventory.views import InventoryItemList
 from apps.inventory.views import InventoryItemLowStock
 from apps.inventory.views import InventoryItemOverstock
@@ -19,6 +20,7 @@ from apps.inventory.views import StockAlertUnresolved
 urlpatterns = [
     # Items de inventario ojo con las dos primeras validar si las podemos usar o las borramos
     path('items/', InventoryItemList.as_view(), name='inventory-item-list'),
+    path('items/export/', InventoryItemExport.as_view(), name='inventory-item-export'),
     path('items/<int:pk>/', InventoryItemDetail.as_view(), name='inventory-item-detail'),
     path('items/<int:pk>/update-quantity/', InventoryItemUpdateQuantity.as_view(), name='inventory-item-update-quantity'),
     path('items/low-stock/', InventoryItemLowStock.as_view(), name='inventory-item-low-stock'),

@@ -217,7 +217,7 @@ const AdminUsersPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 md:pl-64">
+    <div className="min-h-screen bg-gray-50 admin-shell">
       <AdminTopNav />
       <div className="px-6 py-8">
       <div className="mx-auto max-w-7xl space-y-6">

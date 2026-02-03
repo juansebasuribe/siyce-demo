@@ -94,10 +94,11 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
+    const upperFields = new Set(['name']);
 
     const nextValue = type === 'number'
       ? (value === '' ? '' : parseFloat(value))
-      : value;
+      : (upperFields.has(name) ? value.toUpperCase() : value);
 
     setFormData(prev => ({
       ...prev,

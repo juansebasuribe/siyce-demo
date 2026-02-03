@@ -23,6 +23,17 @@
   .card {
     @apply bg-white rounded-lg shadow-sm border border-gray-200 p-6;
   }
+
+  .admin-shell {
+    padding-left: 0;
+    transition: padding-left 200ms ease;
+  }
+
+  @media (min-width: 768px) {
+    .admin-shell {
+      padding-left: var(--admin-nav-width, 16rem);
+    }
+  }
 }
 
 @layer utilities {

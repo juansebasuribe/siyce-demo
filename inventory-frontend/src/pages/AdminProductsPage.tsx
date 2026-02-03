@@ -656,6 +656,7 @@ export const AdminProductsPage: React.FC = () => {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
@@ -744,6 +745,18 @@ export const AdminProductsPage: React.FC = () => {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const handleExportInventory = async () => {
+    setExporting(true);
+    try {
+      await inventoryService.downloadInventoryExport();
+    } catch (error) {
+      console.error('Error al exportar inventario:', error);
+    } finally {
+      setExporting(false);
+    }
+  };
+
 
   useEffect(() => {
     if (!openActionId) return;
@@ -1043,7 +1056,7 @@ export const AdminProductsPage: React.FC = () => {
   // ========================================
 
   return (
-    <div className="min-h-screen bg-gray-50 md:pl-64">
+    <div className="min-h-screen bg-gray-50 admin-shell">
       <AdminTopNav />
       <div className="px-4 py-6 lg:px-8">
       {/* Header */}

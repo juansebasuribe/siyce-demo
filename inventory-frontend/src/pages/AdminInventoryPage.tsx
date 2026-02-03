@@ -17,7 +17,8 @@ import {
   MoreVertical,
   X,
   MapPin,
-  Warehouse
+  Warehouse,
+  Download
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { inventoryService } from '../features/products/services/inventoryService';
@@ -612,7 +613,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
                     <input
                       type="text"
                       value={formData.flooor}
-                      onChange={e => setFormData({ ...formData, flooor: e.target.value })}
+                      onChange={e => setFormData({ ...formData, flooor: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="P1"
@@ -623,7 +624,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
                     <input
                       type="text"
                       value={formData.aisle}
-                      onChange={e => setFormData({ ...formData, aisle: e.target.value })}
+                      onChange={e => setFormData({ ...formData, aisle: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="A1"
@@ -634,7 +635,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
                     <input
                       type="text"
                       value={formData.shelf}
-                      onChange={e => setFormData({ ...formData, shelf: e.target.value })}
+                      onChange={e => setFormData({ ...formData, shelf: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="E2"
@@ -645,7 +646,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
                     <input
                       type="text"
                       value={formData.bin}
-                      onChange={e => setFormData({ ...formData, bin: e.target.value })}
+                      onChange={e => setFormData({ ...formData, bin: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="F3"
@@ -656,7 +657,7 @@ const MovementModal: React.FC<MovementModalProps> = ({
                     <input
                       type="text"
                       value={formData.columnn}
-                      onChange={e => setFormData({ ...formData, columnn: e.target.value })}
+                      onChange={e => setFormData({ ...formData, columnn: e.target.value.toUpperCase() })}
                       disabled={loading}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       placeholder="C4"
@@ -722,6 +723,7 @@ export const AdminInventoryPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('');
@@ -811,6 +813,18 @@ export const AdminInventoryPage: React.FC = () => {
       setLoading(false);
     }
   }, []);
+
+  const handleExportInventory = async () => {
+    setExporting(true);
+    try {
+      await inventoryService.downloadInventoryExport();
+    } catch (error) {
+      console.error('Error al exportar inventario:', error);
+    } finally {
+      setExporting(false);
+    }
+  };
+
 
   useEffect(() => {
     if (!openActionId) return;
@@ -1008,7 +1022,7 @@ export const AdminInventoryPage: React.FC = () => {
   // ========================================
 
   return (
-    <div className="min-h-screen bg-gray-50 md:pl-64">
+    <div className="min-h-screen bg-gray-50 admin-shell">
       <AdminTopNav />
       <div className="px-4 py-6 lg:px-8">
       {/* Header */}
@@ -1051,6 +1065,15 @@ export const AdminInventoryPage: React.FC = () => {
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Actualizar
+            </button>
+            <button
+              type="button"
+              onClick={handleExportInventory}
+              disabled={exporting}
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-600 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Download className="h-4 w-4" />
+              {exporting ? 'Descargando...' : 'Descargar Excel'}
             </button>
             <div className="relative" data-inventory-header-actions="true">
               <button

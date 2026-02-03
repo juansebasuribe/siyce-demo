@@ -163,10 +163,13 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
     >
   ) => {
     const { name, value, type } = e.target;
+    const upperFields = new Set(['name']);
 
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "number" ? parseFloat(value) || 0 : value,
+      [name]: type === "number"
+        ? parseFloat(value) || 0
+        : (upperFields.has(name) ? value.toUpperCase() : value),
     }));
 
     if (errors[name]) {
