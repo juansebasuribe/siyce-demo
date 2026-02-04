@@ -1523,6 +1523,7 @@ export const AdminProductsPage: React.FC = () => {
             bar_code: selectedProduct.bar_code,
             description: selectedProduct.description || '',
             retail_price: selectedProduct.retail_price,
+            wholesale_price: selectedProduct.wholesale_price ?? 0,
             cost_price: selectedProduct.cost_price,
             category: selectedProduct.category?.id || 0,
             category_name: selectedProduct.category?.name || '',
