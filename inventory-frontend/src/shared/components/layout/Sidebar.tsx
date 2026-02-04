@@ -32,8 +32,8 @@ interface NavItem {
 const navItems: NavItem[] = [
   {
     icon: <LayoutDashboard className="h-5 w-5" />,
-    label: 'Dashboard',
-    href: '/dashboard',
+    label: 'Panel',
+    href: '/panel',
     active: true,
   },
   {

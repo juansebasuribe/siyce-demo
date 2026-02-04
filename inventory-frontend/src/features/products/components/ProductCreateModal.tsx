@@ -40,6 +40,7 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
     description: '',
     bar_code: '',
     retail_price: '' as unknown as number,
+    wholesale_price: '' as unknown as number,
     cost_price: '' as unknown as number,
     category: 1,
     provider: undefined
@@ -234,6 +235,9 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
     if (formData.cost_price < 0) {
       newErrors.cost_price = 'El costo no puede ser negativo';
     }
+    if (formData.wholesale_price !== undefined && formData.wholesale_price < 0) {
+      newErrors.wholesale_price = 'El precio por mayor no puede ser negativo';
+    }
 
     // NOTA: minimum_stock y maximum_stock se configuran en InventoryItem, no aquí
 
@@ -261,11 +265,14 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
         typeof formData.retail_price === 'number' ? formData.retail_price : 0;
       const costPrice =
         typeof formData.cost_price === 'number' ? formData.cost_price : 0;
+      const wholesalePrice =
+        typeof formData.wholesale_price === 'number' ? formData.wholesale_price : 0;
 
       // Preparar datos del producto con imágenes
       const productData: ProductCreate = {
         ...formData,
         retail_price: retailPrice,
+        wholesale_price: wholesalePrice,
         cost_price: costPrice,
         main_image: mainImage || undefined,
         // TEMPORAL: Deshabilitar imágenes adicionales hasta que se arregle el backend
@@ -289,6 +296,7 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
           description: '',
           bar_code: '',
           retail_price: '' as unknown as number,
+          wholesale_price: '' as unknown as number,
           cost_price: '' as unknown as number,
           category: 1,
           provider: undefined
@@ -440,6 +448,27 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
                 required
               />
               {errors.retail_price && <p className="text-red-500 text-xs mt-1">{errors.retail_price}</p>}
+            </div>
+
+            {/* Precio por mayor */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <DollarSign className="w-4 h-4 inline mr-1" />
+                Precio por Mayor
+              </label>
+              <input
+                type="number"
+                name="wholesale_price"
+                value={formData.wholesale_price ? formData.wholesale_price : ''}
+                onChange={handleInputChange}
+                step="0.01"
+                min="0"
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors ${
+                  errors.wholesale_price ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                }`}
+                placeholder="0.00"
+              />
+              {errors.wholesale_price && <p className="text-red-500 text-xs mt-1">{errors.wholesale_price}</p>}
             </div>
 
             {/* Costo */}
@@ -637,25 +666,7 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
                   {errors.additional_images && <p className="text-red-500 text-xs mt-1">{errors.additional_images}</p>}
                 </div>
               </div>
-            ) : (
-              <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
-                <div className="flex items-center">
-                  <div className="flex-shrink-0">
-                    <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
-                      <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div className="ml-3">
-                    <h3 className="text-sm font-medium text-yellow-800">
-                      Imágenes adicionales temporalmente deshabilitadas
-                    </h3>
-                    <div className="mt-2 text-sm text-yellow-700">
-                      <p>Por el momento, solo puedes subir la imagen principal. Las imágenes adicionales estarán disponibles pronto.</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+            ) : null}
           </div>
 
           {/* Botones */}

@@ -6,7 +6,7 @@ from rest_framework import generics
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.filters import SearchFilter, OrderingFilter
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, BasePermission
 from rest_framework.response import Response
 
 from apps.user.permissions import PermissionsByRole
@@ -24,6 +24,15 @@ from apps.warehouse_roles.permissions import (
     warehouse_permission_factory, 
 )
 from apps.user.permissions import IsSupervisorOrAdmin
+
+
+class IsWarehouseEditorOrManagerOrAdmin(BasePermission):
+    def has_permission(self, request, view):
+        return (
+            IsWarehouseEditor().has_permission(request, view)
+            or IsWarehouseManager().has_permission(request, view)
+            or warehouse_permission_factory('administrator')().has_permission(request, view)
+        )
 
 class LocationListCreateView(generics.ListCreateAPIView):
     """
@@ -125,8 +134,7 @@ class LocationRetrieveUpdateDestroyView(generics.RetrieveUpdateDestroyAPIView):
             return []
         elif self.request.method in ['PUT', 'PATCH']:
             # Para actualizar, se requieren permisos de editor, manager o admin global
-            return [IsWarehouseEditor() | IsWarehouseManager() | 
-                   warehouse_permission_factory('administrator')()]
+            return [IsWarehouseEditorOrManagerOrAdmin()]
         elif self.request.method == 'DELETE':
             # Para eliminar, solo administradores globales
             return [warehouse_permission_factory('administrator')()]

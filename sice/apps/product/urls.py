@@ -7,6 +7,7 @@ from apps.product.views import ProductImageDetailView
 from apps.product.views import ProductImagesView
 from apps.product.views import ProductInactiveList
 from apps.product.views import ProductListSimple
+from apps.product.views import ProductListAssigned
 from apps.product.views import ProductProviderRelationshipView
 from apps.product.views import ProviderProductsView
 from apps.product.views import SetPrimaryProvider
@@ -14,6 +15,7 @@ from apps.product.views import SetPrimaryProvider
 urlpatterns = [
     # Rutas para productos
     path('products/simple/', ProductListSimple.as_view(), name='product-list'),
+    path('products/assigned/', ProductListAssigned.as_view(), name='product-assigned-list'),
     
     path('products/inactive/', ProductInactiveList.as_view(), name='product-inactive-list'),
     path('products/code/simple/<str:bar_code>/', ProductDetailSimpleByCode.as_view(), name='product-detail-by-code'),

@@ -329,9 +329,16 @@ export class ApiClient {
 
   // Special method for logout that doesn't expect data response
   async logout(refreshToken: string): Promise<void> {
-    await this.executeWithRetry(() =>
-      this.axiosInstance.post('/auth/jwt/logout/', { refresh: refreshToken })
-    );
+    try {
+      await this.axiosInstance.post('/auth/jwt/logout/', { refresh: refreshToken });
+    } catch (error: any) {
+      const status = error?.response?.status;
+      // Si el endpoint no existe en el backend, ignorar y continuar logout local
+      if (status === 404 || status === 405) {
+        return;
+      }
+      throw error;
+    }
   }
 
   // ========================

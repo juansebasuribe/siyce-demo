@@ -4,12 +4,14 @@ from django.conf.urls.static import static
 from django.urls import path
 from django.urls import include
 from django.urls import re_path
+from apps.user.views import JWTLogoutView
 
 urlpatterns = [
     path('', include('apps.user.urls')),
     path('auth/', include('djoser.urls')),
     path('auth/', include('djoser.urls.jwt')),
     path('auth/', include('djoser.social.urls')),
+    path('auth/jwt/logout/', JWTLogoutView.as_view(), name='jwt-logout'),
     path('api/user/v1/', include('apps.user.urls')),
     path('api/category/v1/', include('apps.category.urls')),
     path('api/provider/v1/', include('apps.provider.urls')),

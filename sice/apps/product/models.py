@@ -125,14 +125,6 @@ class Product(ProductBase):
             return self.cost_price or 0
     
     @property
-    def profit_margin(self):
-        """Calcula el margen de ganancia del producto basado en el proveedor principal"""
-        primary_cost = self.primary_cost_price
-        if primary_cost and self.retail_price:
-            return ((self.retail_price - primary_cost) / primary_cost) * 100
-        return 0
-    
-    @property
     def profit_value(self):
         """Calcula el valor de ganancia por unidad basado en el proveedor principal"""
         primary_cost = self.primary_cost_price

@@ -15,6 +15,8 @@ import {
 import { useAuth } from '../shared/stores';
 import warehouseService, { type WarehouseAssignment } from '../shared/services/warehouseService';
 import { cartService } from '../features/products/services/cartService';
+import type { Product } from '../shared/types/product.types';
+import ProductDetailsModal from '../features/products/components/ProductDetailsModal';
 
 // Lazy load components
 const OrderHistory = lazy(() => import('../features/order/components/OrderHistory'));
@@ -48,6 +50,8 @@ const SellerTaTDashboardPage: React.FC = () => {
   const [warehouseAssignments, setWarehouseAssignments] = useState<WarehouseAssignment[]>([]);
   const [selectedWarehouse, setSelectedWarehouse] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [metrics] = useState<DashboardMetrics>({
     totalOrders: 0,
     pendingOrders: 0,
@@ -110,6 +114,11 @@ const SellerTaTDashboardPage: React.FC = () => {
   const handleLogout = () => {
     logout();
     navigate('/auth/login', { replace: true });
+  };
+
+  const handleViewProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setIsDetailsOpen(true);
   };
 
   // ========================
@@ -347,8 +356,11 @@ const SellerTaTDashboardPage: React.FC = () => {
       }>
         <ProductList 
           onAddToCart={handleAddToCart}
+          onViewProduct={handleViewProduct}
           showFilters={true}
           pageSize={12}
+          useAssignedWarehouse
+          warehouseId={selectedWarehouse}
         />
       </Suspense>
     </div>
@@ -450,6 +462,12 @@ const SellerTaTDashboardPage: React.FC = () => {
         {activeSection === 'products' && renderProducts()}
         {activeSection === 'orders' && renderOrders()}
       </main>
+
+      <ProductDetailsModal
+        isOpen={isDetailsOpen}
+        product={selectedProduct}
+        onClose={() => setIsDetailsOpen(false)}
+      />
 
       {/* Botón flotante del carrito */}
       <button

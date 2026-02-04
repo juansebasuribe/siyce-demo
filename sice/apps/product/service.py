@@ -70,23 +70,22 @@ class PriceService:
     Servicio para manejar lógica de precios según el rol del usuario
     """
     
-    @staticmethod
-    def calculate_price_for_user(product, user):
-        """
-        Calcula el precio del producto según el rol del usuario
-        """
-        #print(f"🎯 PRICE_SERVICE_LLAMADO - Usuario: {user.username}")
-        #print(f"🎯 PRICE_SERVICE_LLAMADO - Producto: {product.name}, Precio: {product.retail_price}")
-        
-        # TEMPORAL: Forzar descuento del 20% para testing
-        #print(f"🎯 TEMPORAL: Aplicando 20% de descuento forzado")
-        from decimal import Decimal, ROUND_HALF_UP
-        discounted_price = product.retail_price * Decimal('0.8')
-        discounted_price = discounted_price.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-        #print(f"🎯 TEMPORAL: {product.retail_price} -> {discounted_price}")
-        
-        return discounted_price
-    
+    #@staticmethod
+    #def calculate_price_for_user(product, user):
+    #    """
+    #    Calcula el precio del producto según el rol del usuario
+    #    """
+    #    #print(f"🎯 PRICE_SERVICE_LLAMADO - Usuario: {user.username}")
+    #    #print(f"🎯 PRICE_SERVICE_LLAMADO - Producto: {product.name}, Precio: {product.retail_price}")
+    #    
+    #    # TEMPORAL: Forzar descuento del 20% para testing
+    #    #print(f"🎯 TEMPORAL: Aplicando 20% de descuento forzado")
+    #    from decimal import Decimal, ROUND_HALF_UP
+    #    discounted_price = product.retail_price * Decimal('0.8')
+    #    discounted_price = discounted_price.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+    #    #print(f"🎯 TEMPORAL: {product.retail_price} -> {discounted_price}")
+    #    
+    #    return discounted_price    
     
     @staticmethod
     def can_user_modify_price(user):

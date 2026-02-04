@@ -135,9 +135,18 @@ class OrderPDFService:
             )
             
             # Obtener información del vendedor de forma segura
-            seller_name = order.seller.get_full_name() if hasattr(order.seller, 'get_full_name') else order.seller.username
-            seller_email = getattr(order.seller, 'email', 'No disponible')
-            seller_phone = getattr(order.seller, 'phone', 'No disponible')
+            if not getattr(order, 'seller', None) or getattr(order.seller, 'is_anonymous', False):
+                seller_name = 'No asignado'
+                seller_email = 'No disponible'
+                seller_phone = 'No disponible'
+            else:
+                seller_name = (
+                    order.seller.get_full_name()
+                    if hasattr(order.seller, 'get_full_name')
+                    else order.seller.username
+                )
+                seller_email = getattr(order.seller, 'email', 'No disponible')
+                seller_phone = getattr(order.seller, 'phone_number', 'No disponible')
             
             # Información en dos columnas - VERSIÓN SIMPLIFICADA
             left_info = "<br/>".join([

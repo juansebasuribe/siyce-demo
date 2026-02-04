@@ -8,7 +8,10 @@ import { useLocation } from 'react-router-dom';
 
 interface ProductCardProps {
   product: Product;
-  onAddToCart?: (product: Product) => void;
+  onAddToCart?: (
+    product: Product,
+    options?: { customPrice?: number; priceType?: 'retail' | 'wholesale' }
+  ) => void;
   onViewDetails?: (product: Product) => void;
   onEdit?: (product: Product) => void;
   showActions?: boolean;
@@ -26,46 +29,31 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const { user } = useAuth();
   const location = useLocation();
   const isSellerTatView = location.pathname.includes('/seller-tat');
-  const _instanceId = React.useRef(Math.random().toString(36).slice(2, 9));
-  React.useEffect(() => {
-   
-    
-  }, [product?.bar_code]);
+  const role = user?.profile?.role;
+  const isSellerTat = role === 'seller_tt' || isSellerTatView;
+  const isSellerExecutive = role === 'seller_executive';
   const [imageLoading, setImageLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
 
   // Obtener URL completa de la imagen del producto
   const productImageUrl = getProductImageUrl(product);
 
-  // Calcular precio según el rol del usuario
-  const getDisplayPrice = (): number => {
-    const userRole = user?.profile?.role;
-    const currentPath = location.pathname;
+  const retailPrice = Number(product.retail_price) || 0;
+  const wholesalePrice = Number((product as any).wholesale_price ?? 0) || 0;
+  const [priceType, setPriceType] = useState<'retail' | 'wholesale'>(
+    isSellerTat ? 'wholesale' : 'retail'
+  );
+  const [customRetail, setCustomRetail] = useState(retailPrice);
+  const [customWholesale, setCustomWholesale] = useState(wholesalePrice);
+  
+  React.useEffect(() => {
+    setPriceType(isSellerTat ? 'wholesale' : 'retail');
+  }, [isSellerTat]);
 
-    // Determinar el rol efectivo (del perfil o de la ruta)
-    let effectiveRole = userRole;
-    if (!effectiveRole) {
-      if (currentPath.includes('/seller-tat')) {
-        effectiveRole = 'seller_tt';
-      } else if (currentPath.includes('/seller')) {
-        effectiveRole = 'seller';
-      }
-    }
-
-    const retail = Number(product.retail_price) || 0;
-    const baseCost = Number(product.primary_cost_price ?? product.cost_price ?? retail);
-
-    if (effectiveRole === 'seller_tt' || isSellerTatView) {
-      return baseCost * 1.2;
-    }
-
-    if (effectiveRole === 'seller' || effectiveRole === 'seller_executive') {
-      return baseCost * 1.4;
-    }
-
-    // Mostrar current_price si el backend lo calcula; si no, retail
-    return product.current_price || retail;
-  };
+  React.useEffect(() => {
+    setCustomRetail(retailPrice);
+    setCustomWholesale(wholesalePrice);
+  }, [retailPrice, wholesalePrice, product?.bar_code]);
 
   // Formatear precio
   const formatPrice = (price: number) => {
@@ -104,7 +92,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   };
 
   const discountPercentage = getDiscountPercentage();
-  const displayPrice = getDisplayPrice();
+  const displayPrice =
+    priceType === 'wholesale'
+      ? (isSellerExecutive ? customWholesale : wholesalePrice)
+      : (isSellerExecutive ? customRetail : retailPrice);
   const showRetailComparison =
     Boolean(product.retail_price && product.retail_price > displayPrice && !isSellerTatView);
 
@@ -174,7 +165,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Precios */}
-        <div className="mb-3">
+        <div className="mb-3 space-y-3">
           <div className="flex items-center space-x-2">
             <span className="text-lg font-bold text-gray-900">
               {formatPrice(displayPrice)}
@@ -185,10 +176,102 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               </span>
             )}
           </div>
-          
-          
-          
-          
+
+          {(isSellerTat || isSellerExecutive) && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                <span className="font-medium text-gray-700">Precio:</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPriceType('retail');
+                  }}
+                  className={`rounded-full border px-2 py-1 ${
+                    priceType === 'retail'
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  Detal
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPriceType('wholesale');
+                  }}
+                  className={`rounded-full border px-2 py-1 ${
+                    priceType === 'wholesale'
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
+                  }`}
+                >
+                  Distribuidor
+                </button>
+              </div>
+
+              {isSellerExecutive ? (
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-gray-600">Detal</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={Number.isNaN(customRetail) ? '' : customRetail}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        setCustomRetail(Number.isNaN(value) ? 0 : value);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full rounded-md border border-gray-200 px-2 py-1 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-gray-600">Distribuidor</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={Number.isNaN(customWholesale) ? '' : customWholesale}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        setCustomWholesale(Number.isNaN(value) ? 0 : value);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full rounded-md border border-gray-200 px-2 py-1 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
+                  <div
+                    className={`rounded-md border px-2 py-2 ${
+                      priceType === 'retail'
+                        ? 'border-blue-500 bg-blue-50'
+                        : 'border-gray-200'
+                    }`}
+                  >
+                    <div className="text-gray-500">Detal</div>
+                    <div className="font-semibold text-gray-900">
+                      {formatPrice(retailPrice)}
+                    </div>
+                  </div>
+                  <div
+                    className={`rounded-md border px-2 py-2 ${
+                      priceType === 'wholesale'
+                        ? 'border-blue-500 bg-blue-50'
+                        : 'border-gray-200'
+                    }`}
+                  >
+                    <div className="text-gray-500">Distribuidor</div>
+                    <div className="font-semibold text-gray-900">
+                      {formatPrice(wholesalePrice)}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Stock */}
@@ -214,7 +297,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  onAddToCart?.(product);
+                  const options = isSellerExecutive
+                    ? { customPrice: displayPrice, priceType }
+                    : (isSellerTat ? { priceType } : undefined);
+                  onAddToCart?.(product, options);
                 }}
                 className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200"
               >
