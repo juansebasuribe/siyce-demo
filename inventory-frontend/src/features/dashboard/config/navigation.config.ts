@@ -5,9 +5,9 @@ import { PERMISSIONS } from '../../../shared/types';
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     id: 'dashboard',
-    label: 'Dashboard',
+    label: 'Panel',
     icon: 'LayoutDashboard',
-    href: '/dashboard',
+    href: '/panel',
     requiredPermissions: [PERMISSIONS.DASHBOARD_ACCESS]
   },
   {

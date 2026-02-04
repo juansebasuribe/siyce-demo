@@ -275,9 +275,20 @@ class OrderSummaryView(APIView):
         from apps.order.models import Order, OrderStatus
         
         #print(f"📊 Generando resumen para usuario: {request.user.username}")
+
+        profile = getattr(request.user, 'profile', None)
+        is_staff_like = bool(getattr(request.user, 'is_staff', False))
+        is_supervisor = bool(getattr(profile, 'is_supervisor', False))
+        is_admin = bool(getattr(profile, 'is_administrator', False) or getattr(profile, 'role', '') == 'manager')
+        is_editor = bool(getattr(profile, 'is_editor', False) or getattr(profile, 'role', '') == 'editor')
+
+        if is_staff_like or is_supervisor or is_admin or is_editor:
+            qs = Order.objects.all()
+        else:
+            qs = Order.objects.filter(seller=request.user)
         
         # Obtener conteos en una sola consulta para mejor performance
-        orders_summary = Order.objects.filter(seller=request.user).aggregate(
+        orders_summary = qs.aggregate(
             total_orders=Count('id'),
             pending=Count('id', filter=Q(status=OrderStatus.PENDING)),
             confirmed=Count('id', filter=Q(status=OrderStatus.CONFIRMED)),

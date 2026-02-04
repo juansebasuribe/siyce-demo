@@ -12,7 +12,7 @@ import type {
 } from '../../../shared/types/product.types';
 
 interface ProductListProps {
-  onAddToCart?: (product: Product | ProductSimple) => void;
+  onAddToCart?: (product: Product | ProductSimple, options?: { customPrice?: number; priceType?: 'retail' | 'wholesale' }) => void;
   onViewProduct?: (product: Product | ProductSimple) => void;
   onEditProduct?: (product: Product | ProductSimple) => void;
   initialFilters?: Partial<ProductSearchParams>;
@@ -20,6 +20,8 @@ interface ProductListProps {
   pageSize?: number;
   className?: string;
   refreshToken?: number;
+  useAssignedWarehouse?: boolean;
+  warehouseId?: number | null;
 }
 
 // Filtros locales más simples para el componente
@@ -42,6 +44,8 @@ const ProductList: React.FC<ProductListProps> = ({
   pageSize = 12,
   className = '',
   refreshToken,
+  useAssignedWarehouse = false,
+  warehouseId = null,
 }) => {
   // Estados
   const [products, setProducts] = useState<(Product | ProductSimple)[]>([]);
@@ -84,7 +88,10 @@ const ProductList: React.FC<ProductListProps> = ({
         category: currentFilters.category ? parseInt(currentFilters.category) : undefined
       };
 
-      const response = await productService.getProducts(searchParams);
+      const shouldUseAssigned = useAssignedWarehouse || warehouseId !== null;
+      const response = shouldUseAssigned
+        ? await productService.getAssignedProducts(searchParams, warehouseId)
+        : await productService.getProducts(searchParams);
 
       setProducts(response.results);
       setPagination({
@@ -105,6 +112,12 @@ const ProductList: React.FC<ProductListProps> = ({
   useEffect(() => {
     loadProducts();
   }, []);
+
+  useEffect(() => {
+    if (!useAssignedWarehouse && warehouseId === null) return;
+    loadProducts(1, filters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [useAssignedWarehouse, warehouseId]);
 
   const hasRefreshedOnce = React.useRef(false);
   useEffect(() => {
@@ -127,7 +140,10 @@ const ProductList: React.FC<ProductListProps> = ({
   };
 
   // Manejar agregar al carrito
-  const handleAddToCart = async (product: Product | ProductSimple) => {
+  const handleAddToCart = async (
+    product: Product | ProductSimple,
+    options?: { customPrice?: number; priceType?: 'retail' | 'wholesale' }
+  ) => {
     try {
       const productCode = (product as Product).bar_code;
       
@@ -139,7 +155,9 @@ const ProductList: React.FC<ProductListProps> = ({
       // ✅ El backend espera bar_code
       await cartService.addToCart({
         bar_code: productCode,
-        quantity: 1
+        quantity: 1,
+        custom_price: options?.customPrice,
+        price_type: options?.priceType,
       });
 
       // Mostrar confirmación
@@ -147,7 +165,7 @@ const ProductList: React.FC<ProductListProps> = ({
 
       // Llamar callback si existe
       if (onAddToCart) {
-        onAddToCart(product);
+        onAddToCart(product, options);
       }
     } catch (error: any) {
       console.error('Error al agregar al carrito:', error);

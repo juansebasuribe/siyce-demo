@@ -33,10 +33,11 @@ class OrderRepository:
         total_amount = Decimal('0.00')
 
         for cart_item in cart_items:
-            role_price = calculate_price_by_role(cart_item.product, cart.user)
-            subtotal += role_price * cart_item.quantity
+            line_unit_price = cart_item.unit_price
+            line_base_price = cart_item.base_unit_price or cart_item.unit_price
+            subtotal += Decimal(line_base_price) * cart_item.quantity
             discount_total += (cart_item.additional_discount_amount or Decimal('0.00')) * cart_item.quantity
-            total_amount += role_price * cart_item.quantity
+            total_amount += Decimal(line_unit_price) * cart_item.quantity
         
         # ✅ VERIFICAR SI YA EXISTE UNA ORDEN PARA ESTE CARRITO
         if Order.objects.filter(cart=cart).exists():
@@ -59,13 +60,12 @@ class OrderRepository:
         
         # Crear items de la orden
         for cart_item in cart_items:
-            role_price = calculate_price_by_role(cart_item.product, cart.user)
             OrderItem.objects.create(
                 order=order,
                 product=cart_item.product,
                 quantity=cart_item.quantity,
-                unit_price=role_price,
-                base_unit_price=role_price,
+                unit_price=cart_item.unit_price,
+                base_unit_price=cart_item.base_unit_price or cart_item.unit_price,
                 additional_discount_percent=cart_item.additional_discount_percent or Decimal('0.00'),
                 additional_discount_amount=cart_item.additional_discount_amount or Decimal('0.00'),
                 product_name=cart_item.product.name,

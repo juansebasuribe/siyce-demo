@@ -16,7 +16,7 @@ interface LoginPageProps {
 // LOGIN PAGE COMPONENT
 // ========================
 export const LoginPage: React.FC<LoginPageProps> = ({
-  redirectTo = '/dashboard'
+  redirectTo = '/panel'
 }) => {
   const { user, isLoading, isInitialized } = useAuth();
 

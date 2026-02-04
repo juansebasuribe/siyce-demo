@@ -242,11 +242,17 @@ class UserService {
    */
   async getProfileByUserId(userId: number): Promise<UserProfile | null> {
     try {
-      const resp = await apiClient.get<any>(`/api/user/v1/profiles/?user=${userId}`);
-      const arr = Array.isArray(resp) ? resp : (resp?.results || []);
-      return arr && arr.length ? (arr[0] as UserProfile) : null;
+      // Backend expone un endpoint dedicado para obtener perfil por user id
+      return await apiClient.get<UserProfile>(`/api/user/v1/my-profile/${userId}/`);
     } catch {
-      return null;
+      try {
+        const resp = await apiClient.get<any>(`/api/user/v1/profiles/`);
+        const arr = Array.isArray(resp) ? resp : (resp?.results || []);
+        const match = arr.find((p: any) => p?.user === userId);
+        return match ? (match as UserProfile) : null;
+      } catch {
+        return null;
+      }
     }
   }
 

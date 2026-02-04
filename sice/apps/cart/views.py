@@ -473,10 +473,17 @@ class CartAddItemView(APIView):
             quantity = int(request.data.get('quantity', 1))
             replace = request.data.get('replace_quantity', False)
             custom_price = request.data.get('custom_price')
+            price_type = request.data.get('price_type')
             
             if not bar_code:
                 return Response(
                     {"error": "El código de barras (bar_code) es requerido"}, 
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if price_type is not None and price_type not in ('retail', 'wholesale'):
+                return Response(
+                    {"error": "price_type debe ser 'retail' o 'wholesale'"},
                     status=status.HTTP_400_BAD_REQUEST
                 )
             
@@ -522,7 +529,12 @@ class CartAddItemView(APIView):
                 )
             
             # ✅ DETERMINAR PRECIO SEGÚN ROL
-            final_unit_price = self._determine_final_price(product, request.user, custom_price)
+            final_unit_price = self._determine_final_price(
+                product,
+                request.user,
+                custom_price=custom_price,
+                price_type=price_type
+            )
             
             # ✅ AHORA product está garantizada que está definida
             #print(f"✅ Precio calculado para {product.name}: {final_unit_price}")
@@ -609,11 +621,28 @@ class CartAddItemView(APIView):
             
             # Respuesta con información del precio aplicado
             response_data = serializer.data
+            applied_price_type = price_type or (
+                'wholesale' if user_role == 'seller_tt' else 'retail'
+            )
+            wholesale_price = getattr(product, 'wholesale_price', None)
+            retail_price = product.retail_price
+            discount_percentage = 0
+            if (
+                applied_price_type == 'wholesale'
+                and retail_price
+                and wholesale_price
+                and Decimal(str(wholesale_price)) < Decimal(str(retail_price))
+            ):
+                discount_percentage = int(
+                    ((Decimal(str(retail_price)) - Decimal(str(wholesale_price))) / Decimal(str(retail_price))) * 100
+                )
             response_data['price_info'] = {
-                'retail_price': str(product.retail_price),
+                'retail_price': str(retail_price),
+                'wholesale_price': str(wholesale_price) if wholesale_price is not None else None,
                 'final_price': str(final_unit_price),
-                'discount_applied': user_role == 'seller_tt',
-                'discount_percentage': '20%' if user_role == 'seller_tt' else '0%',
+                'price_type': applied_price_type,
+                'discount_applied': discount_percentage > 0,
+                'discount_percentage': f'{discount_percentage}%',
                 'price_modified_by_user': custom_price is not None and user_can_modify_prices(request.user)
             }
             
@@ -630,33 +659,40 @@ class CartAddItemView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         except Exception as e:
-            #print(f"❌ Error inesperado en CartAddItemView: {str(e)}")
             import traceback
-            #print(f"📝 Traceback: {traceback.format_exc()}")
+            print(f"❌ Error inesperado en CartAddItemView: {str(e)}")
+            print(f"📝 Traceback: {traceback.format_exc()}")
+            if settings.DEBUG:
+                return Response(
+                    {"error": "Error interno del servidor", "detail": str(e)},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                )
             return Response(
                 {"error": "Error interno del servidor"}, 
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
     
-    def _determine_final_price(self, product, user, custom_price=None):
+    def _determine_final_price(self, product, user, custom_price=None, price_type=None):
         """
         Determina el precio final según el rol del usuario y si hay precio personalizado.
         """
-        from .utils import user_can_modify_prices, calculate_price_by_role
+        from .utils import user_can_modify_prices, calculate_price_by_role, get_user_main_role
+        from decimal import Decimal
         
         # ✅ Si es vendedor ejecutivo y proporciona precio personalizado, validarlo
         if custom_price is not None and user_can_modify_prices(user):
             try:
-                from decimal import Decimal
                 custom_price = Decimal(str(custom_price))
-                retail_price = product.retail_price
+                base_price = product.retail_price
+                if price_type == 'wholesale' and getattr(product, 'wholesale_price', None) is not None:
+                    base_price = product.wholesale_price
                 
                 # Validar rangos de precio - 10% descuento, 40% aumento
                 max_discount = Decimal('0.10')  # 10% descuento máximo
                 max_increase = Decimal('1.40')  # 40% aumento máximo
                 
-                min_allowed = retail_price * (1 - max_discount)
-                max_allowed = retail_price * max_increase
+                min_allowed = base_price * (1 - max_discount)
+                max_allowed = base_price * max_increase
                 
                 if custom_price < min_allowed:
                     raise ValidationError(
@@ -670,13 +706,19 @@ class CartAddItemView(APIView):
                         f"(máximo {max_increase*100}% de aumento)"
                     )
                 
-                #print(f"✅ Precio personalizado por seller_executive: {retail_price} -> {custom_price}")
+                #print(f"✅ Precio personalizado por seller_executive: {base_price} -> {custom_price}")
                 return custom_price
                 
             except (ValueError, ValidationError) as e:
                 #print(f"❌ Error en precio personalizado: {str(e)}")
                 raise  # Re-lanzar la excepción
         
+        # Si el usuario puede elegir tipo de precio, respetarlo
+        if price_type in ('retail', 'wholesale'):
+            if price_type == 'wholesale' and getattr(product, 'wholesale_price', None) is not None:
+                return Decimal(str(product.wholesale_price))
+            return Decimal(str(product.retail_price))
+
         # ✅ Para todos los usuarios, calcular precio según rol
         role_price = calculate_price_by_role(product, user)
         #print(f"✅ Precio calculado por rol: {product.retail_price} -> {role_price}")
@@ -717,7 +759,8 @@ class CartClearView(APIView):
         """
         try:
             cart = CartService.get_current_cart(request)
-            cart.clear()
+            cart.items.all().delete()
+            cart.update_totals()
             
             return Response(
                 {"message": "Carrito vaciado correctamente"},

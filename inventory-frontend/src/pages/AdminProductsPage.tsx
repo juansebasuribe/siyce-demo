@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ScanLine,
   Trash2,
   TrendingUp,
   Warehouse,
@@ -31,6 +32,7 @@ import warehouseService from '../shared/services/warehouseService';
 import AdminTopNav from '../shared/components/layout/AdminTopNav';
 import { ProductEditModal } from '../features/products/components/ProductEditModal';
 import { ProductCreateModal } from '../features/products/components/ProductCreateModal';
+import BarcodeScanner from '../features/products/components/BarcodeScanner';
 import type { Product as ProductType } from '../shared/types/product.types';
 import { getProductImageUrl } from '../shared/utils/url.utils';
 
@@ -659,6 +661,7 @@ export const AdminProductsPage: React.FC = () => {
 
   // Filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState('');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [filterCategory, setFilterCategory] = useState('');
   const [filterStock, setFilterStock] = useState<StockFilter>('all');
 
@@ -1153,8 +1156,16 @@ export const AdminProductsPage: React.FC = () => {
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
               placeholder="Buscar por nombre, código, proveedor o categoría..."
-              className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+              className="w-full rounded-lg border border-gray-300 py-2 pl-10 pr-10 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
             />
+            <button
+              type="button"
+              onClick={() => setIsScannerOpen(true)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+              title="Escanear código de barras"
+            >
+              <ScanLine className="h-4 w-4" />
+            </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm">
@@ -1492,6 +1503,15 @@ export const AdminProductsPage: React.FC = () => {
           onProductCreated={handleProductSaved}
         />
       )}
+      <BarcodeScanner
+        isOpen={isScannerOpen}
+        onDetect={(code) => {
+          setSearchTerm(code);
+          setIsScannerOpen(false);
+        }}
+        onClose={() => setIsScannerOpen(false)}
+        instructions="Escanea el código de barras para buscar el producto."
+      />
 
       {showEditModal && selectedProduct && (
         <ProductEditModal

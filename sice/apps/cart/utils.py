@@ -77,13 +77,13 @@ def user_can_modify_cart(user):
 def user_can_modify_prices(user):
     """
     Verifica si el usuario puede modificar precios
-    SOLO seller_executive puede modificar precios
+    SOLO seller_executive y manager pueden modificar precios
     """
     if not user or not user.is_authenticated:
         return False
     
     user_role = get_user_main_role(user)
-    return user_role == 'seller_executive'
+    return user_role in ('seller_executive', 'manager')
 
 def get_user_warehouse_roles(user):
     """

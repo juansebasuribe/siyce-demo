@@ -1,6 +1,6 @@
 ﻿// src/shared/components/routing/AppRoutes.tsx
 import React from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { 
   ProtectedRoute, 
   AuthRoute,
@@ -24,7 +24,6 @@ import {
   ForgotPasswordPage, 
   ResetPasswordPage, 
   LogoutPage, 
-  DashboardPage, 
   HomePage,
   ProductsPage,
   MainDashboardPage,
@@ -103,23 +102,15 @@ export const AppRoutes: React.FC = () => {
       ======================== */}
       
       {/* Dashboard - Requiere autenticación - NO para sellers básicos */}
-      <Route 
-        path="/dashboard" 
-        element={
-          <ProtectedRoute requiredRoles={['operator', 'editor', 'supervisor', 'manager', 'seller_executive']}>
-            <DashboardPage />
-          </ProtectedRoute>
-        } 
+      <Route
+        path="/dashboard"
+        element={<Navigate to="/panel" replace />}
       />
 
       {/* Página de gestión interna - Requiere autenticación */}
-      <Route 
-        path="/home" 
-        element={
-          <ProtectedRoute requiredRoles={['operator', 'editor', 'supervisor', 'manager', 'seller_executive']}>
-            <DashboardPage />
-          </ProtectedRoute>
-        } 
+      <Route
+        path="/home"
+        element={<Navigate to="/panel" replace />}
       />
 
       {/* ========================

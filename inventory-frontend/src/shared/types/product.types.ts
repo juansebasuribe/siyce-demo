@@ -233,6 +233,7 @@ export interface ProductCreate {
   description?: string;
   bar_code: string;
   retail_price: number;
+  wholesale_price?: number;
   cost_price: number;
   category: number;
   provider?: number;
@@ -246,6 +247,7 @@ export interface ProductUpdate {
   name?: string;
   description?: string;
   retail_price?: number;
+  wholesale_price?: number;
   cost_price?: number;
   category?: number;
   provider?: number | null;

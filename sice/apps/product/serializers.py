@@ -235,6 +235,35 @@ class ProductSerializer(serializers.ModelSerializer):
             if request.user.profile.is_seller_tt:
                 return 20  # 20% de descuento para T&T
         return 0
+
+    def validate(self, data):
+        """
+        Reglas de negocio por rol:
+        - Manager (gerente) puede crear/editar todo, incluyendo costo.
+        - Vendedor ejecutivo solo puede modificar precios retail/wholesale.
+        """
+        request = self.context.get('request')
+        user = request.user if request else None
+
+        if not user or not user.is_authenticated or not hasattr(user, 'profile'):
+            return data
+
+        role = user.profile.role
+
+        # Si es vendedor ejecutivo, solo permitir actualizar precios retail/wholesale
+        if role == 'seller_executive' and self.instance is not None:
+            allowed = {'retail_price', 'wholesale_price'}
+            disallowed = set(data.keys()) - allowed
+            if disallowed:
+                raise serializers.ValidationError(
+                    f"No tiene permisos para modificar campos: {', '.join(sorted(disallowed))}"
+                )
+
+        # Si no es manager, no permitir modificar el costo
+        if role != 'manager' and 'cost_price' in data:
+            raise serializers.ValidationError("Solo el gerente puede modificar el precio de costo.")
+
+        return data
     
     # ✅ MANTENER todos los métodos existentes
     def validate_bar_code(self, value):
@@ -440,14 +469,19 @@ class ProductSimpleSerializer(serializers.ModelSerializer):
         decimal_places=2, 
         read_only=True
     )
+    wholesale_price = serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        read_only=True
+    )
     primary_provider = serializers.SerializerMethodField()
     primary_cost_price = serializers.SerializerMethodField()
     
     class Meta:
         model = Product
         fields = [
-            'id', 'name', 'description', 'bar_code', 'retail_price', 
-            'current_price', 'original_price', 'cost_price', 'main_image', 
+            'id', 'name', 'description', 'bar_code', 'retail_price',
+            'wholesale_price', 'current_price', 'original_price', 'cost_price', 'main_image', 
             'category', 'category_name', 'provider', 'active', 'creation_date', 'update_date', 
             'total_stock', 'stock_by_location', 'in_stock', 'needs_restock', 
             'all_images', 'primary_provider', 'primary_cost_price',
@@ -513,11 +547,23 @@ class ProductSimpleSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         representation = super().to_representation(instance)
         
-        decimal_fields = ['retail_price', 'cost_price', 'current_price', 'original_price', 'primary_cost_price']
+        decimal_fields = [
+            'retail_price',
+            'wholesale_price',
+            'cost_price',
+            'current_price',
+            'original_price',
+            'primary_cost_price'
+        ]
         for field in decimal_fields:
             if field in representation and representation[field] is not None:
                 if isinstance(representation[field], Decimal):
                     representation[field] = float(representation[field])
+
+        request = self.context.get('request')
+        if request and request.user.is_authenticated and hasattr(request.user, 'profile'):
+            if request.user.profile.role != 'manager':
+                representation.pop('cost_price', None)
         
         # Manejar objetos no serializables
         for key, value in representation.items():

@@ -1,8 +1,10 @@
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 
 from apps.cart.services import CartService
 from apps.user.models import CustomUser
@@ -311,5 +313,23 @@ class ChangeRoleAPIView(APIView):
         
         serializer = UserProfileSerializer(profile)
         return Response(serializer.data)
+
+
+class JWTLogoutView(APIView):
+    """
+    Invalida el refresh token (logout seguro).
+    """
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        refresh = request.data.get('refresh')
+        if not refresh:
+            return Response({'detail': 'Refresh token requerido'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            token = RefreshToken(refresh)
+            token.blacklist()
+            return Response(status=status.HTTP_205_RESET_CONTENT)
+        except TokenError:
+            return Response({'detail': 'Token inválido'}, status=status.HTTP_400_BAD_REQUEST)
     
     

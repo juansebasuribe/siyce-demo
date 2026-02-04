@@ -46,6 +46,8 @@ interface AddToCartData {
   quantity: number;
   // Para vendedores ejecutivos, el backend acepta 'custom_price'
   custom_price?: number;
+  // Para vendedor T&T, permitir elegir precio sin editar
+  price_type?: 'retail' | 'wholesale';
 }
 
 interface UpdateCartItemData {
@@ -152,7 +154,13 @@ export class CartService {
       );
     } catch (error) {
       console.error('Error al agregar al carrito:', error);
-      throw new Error('Error al agregar el producto al carrito');
+      const maybeDetails = (error as any)?.details;
+      const detailMessage =
+        (typeof maybeDetails?.detail === 'string' && maybeDetails.detail) ||
+        (typeof maybeDetails?.error === 'string' && maybeDetails.error) ||
+        (Array.isArray(maybeDetails?.error) ? maybeDetails.error.join(', ') : undefined);
+      const fallback = (error as any)?.message || 'Error al agregar el producto al carrito';
+      throw new Error(detailMessage || fallback);
     }
   }
 

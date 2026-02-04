@@ -48,6 +48,24 @@ const hasRequiredRole = (userRole: UserRole, requiredRoles: UserRole[]): boolean
   return userLevel >= minRequiredLevel;
 };
 
+const getRoleHome = (userRole: UserRole): string => {
+  switch (userRole) {
+    case 'manager':
+    case 'supervisor':
+      return '/panel';
+    case 'editor':
+    case 'operator':
+      return '/panel';
+    case 'seller_tt':
+      return '/seller-tat';
+    case 'seller_executive':
+      return '/seller';
+    case 'seller':
+    default:
+      return '/seller';
+  }
+};
+
 // ========================
 // PROTECTED ROUTE COMPONENT
 // ========================
@@ -92,9 +110,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     const hasPermission = hasRequiredRole(user.profile.role, requiredRoles);
     
     if (!hasPermission) {
+      const roleHome = getRoleHome(user.profile.role);
       return (
         <Navigate 
-          to={fallbackPath} 
+          to={roleHome || fallbackPath} 
           state={{ 
             from: location,
             reason: 'insufficient_permissions',

@@ -228,9 +228,9 @@ export const ProviderCard: React.FC<ProviderCardProps> = ({
             {onDelete && (
               <button
                 onClick={() => onDelete(provider)}
-                className="px-3 py-1 text-sm text-red-600 hover:text-red-800 hover:bg-red-50 rounded transition-colors"
+                className="px-3 py-1 text-sm text-amber-700 hover:text-amber-800 hover:bg-amber-50 rounded transition-colors"
               >
-                🗑️ Eliminar
+                ⛔ Desactivar
               </button>
             )}
           </div>

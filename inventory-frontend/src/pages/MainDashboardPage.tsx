@@ -65,10 +65,6 @@ const MainDashboardPage: React.FC = () => {
         const response = await inventoryService.getInventoryItems({ page_size: 1000 });
         if (mounted) {
           setInventoryItems(response.results || []);
-          setDashboardMetrics(prev => ({
-            ...prev,
-            totalProducts: response.results?.length || 0,
-          }));
         }
       } catch (error) {
         console.error('Error loading inventory items:', error);

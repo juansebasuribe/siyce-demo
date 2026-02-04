@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, MapPin, AlertCircle } from 'lucide-react';
+import { Plus, Edit2, Ban, MapPin, AlertCircle } from 'lucide-react';
 import { apiClient } from '../../../shared/services';
 
 interface Location {
@@ -179,29 +179,27 @@ export const LocationManager: React.FC = () => {
   };
 
   const handleDelete = async (id: number) => {
-    
-    if (!window.confirm('⚠️ ¿Estás seguro de que deseas eliminar esta ubicación?\n\nNOTA: Solo administradores pueden eliminar ubicaciones.')) {
+    if (!window.confirm('⚠️ Esta acción desactivará la ubicación.\n\n¿Deseas continuar?')) {
       return;
     }
-    
+
     try {
       setLoading(true);
-      await apiClient.delete(`/api/warehouse/v1/locations/${id}/`);
-      setSuccessMessage('Ubicación eliminada exitosamente');
-      await loadLocations();
+      await apiClient.patch(`/api/warehouse/v1/locations/${id}/`, { is_active: false });
+      setSuccessMessage('Ubicación desactivada exitosamente');
+      setLocations((prev) => prev.filter((loc) => loc.id !== id));
       setTimeout(() => setSuccessMessage(''), 3000);
     } catch (error: any) {
-      console.error('❌ Error al eliminar ubicación:', error);
+      console.error('❌ Error al desactivar ubicación:', error);
       console.error('Detalles del error:', error.response?.data);
-      
-      // Mensaje más claro para error 403
+
       if (error.response?.status === 403) {
         setErrors({
-          general: '❌ No tienes permisos para eliminar ubicaciones. Solo los administradores globales pueden realizar esta acción.',
+          general: '❌ No tienes permisos para desactivar ubicaciones.',
         });
       } else {
         setErrors({
-          general: error.response?.data?.detail || error.message || 'Error al eliminar la ubicación',
+          general: error.response?.data?.detail || error.message || 'Error al desactivar la ubicación',
         });
       }
     } finally {
@@ -546,6 +544,9 @@ export const LocationManager: React.FC = () => {
                     Nombre
                   </th>
                   <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">
+                    Estado
+                  </th>
+                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">
                     Tipo
                   </th>
                   <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">
@@ -558,11 +559,27 @@ export const LocationManager: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {locations.map((location) => (
-                  <tr key={location.id} className="hover:bg-gray-50 transition-colors">
+                  <tr
+                    key={location.id}
+                    className={`hover:bg-gray-50 transition-colors ${
+                      !location.is_active ? 'opacity-60' : ''
+                    }`}
+                  >
                     <td className="px-6 py-4">
                       <span className="font-medium text-gray-900">{location.code}</span>
                     </td>
                     <td className="px-6 py-4 text-gray-700">{location.name}</td>
+                    <td className="px-6 py-4">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          location.is_active
+                            ? 'bg-green-100 text-green-800'
+                            : 'bg-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {location.is_active ? 'Activa' : 'Inactiva'}
+                      </span>
+                    </td>
                     <td className="px-6 py-4">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
                         {locationTypes.find((t) => t.value === location.type)?.label ||
@@ -582,11 +599,11 @@ export const LocationManager: React.FC = () => {
                         </button>
                         <button
                           onClick={() => handleDelete(location.id)}
-                          disabled={loading}
-                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                          title="Eliminar"
+                          disabled={loading || !location.is_active}
+                          className="p-2 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors disabled:opacity-50"
+                          title={location.is_active ? 'Desactivar' : 'Ya desactivada'}
                         >
-                          <Trash2 size={18} />
+                          <Ban size={18} />
                         </button>
                       </div>
                     </td>

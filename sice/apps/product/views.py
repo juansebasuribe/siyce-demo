@@ -23,6 +23,7 @@ from apps.product.serializers import ProductSimpleSerializer
 from apps.product.serializers import ProviderProductSerializer
 from apps.provider.models import Provider
 from apps.utils.pagination import CustomPagination
+from apps.warehouse_roles.models import WarehouseAssignment
 
 
 class ProductListSimple(APIView):
@@ -91,10 +92,8 @@ class ProductListSimple(APIView):
         if not request.user.is_authenticated or not hasattr(request.user, 'profile'):
             raise PermissionDenied("Usuario no autenticado o sin perfil")
             
-        if not (request.user.profile.is_editor or 
-                request.user.profile.is_supervisor or 
-                request.user.profile.is_administrator):
-            raise PermissionDenied("No tiene permisos para crear productos")
+        if not request.user.profile.is_administrator:
+            raise PermissionDenied("Solo el gerente puede crear productos")
         
         # Siempre usar el serializer completo para creación
         serializer = ProductSerializer(
@@ -111,6 +110,98 @@ class ProductListSimple(APIView):
             return Response(response_serializer.data, status=status.HTTP_201_CREATED)
         
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ProductListAssigned(APIView):
+    permission_classes = [PermissionsByRole]
+    throttle_classes = [UserRateThrottle]
+    pagination_class = CustomPagination
+
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields = ['category', 'active']
+    search_fields = ['name', 'bar_code', 'description']
+    ordering_fields = ['name', 'retail_price', 'creation_date']
+    ordering = ['name']
+
+    def get_serializer_class(self):
+        if self.request.user.is_authenticated and hasattr(self.request.user, 'profile'):
+            profile = self.request.user.profile
+            if profile.is_supervisor or profile.is_administrator:
+                return ProductSerializer
+        return ProductSimpleSerializer
+
+    def _should_bypass_warehouse_filter(self):
+        if not hasattr(self.request.user, 'profile'):
+            return False
+
+        profile = self.request.user.profile
+        return (
+            profile.is_administrator
+            or profile.is_supervisor
+            or profile.is_editor
+            or profile.is_operator
+        )
+
+    def _get_assigned_warehouse_ids(self):
+        assignments = WarehouseAssignment.objects.filter(
+            user=self.request.user,
+            role__role_type='warehouse_seller',
+            is_active=True
+        ).values_list('warehouse_id', flat=True)
+
+        warehouse_id = self.request.query_params.get('warehouse')
+        if warehouse_id:
+            try:
+                warehouse_id = int(warehouse_id)
+            except ValueError:
+                return []
+            return [warehouse_id] if warehouse_id in assignments else []
+
+        return list(assignments)
+
+    def get_queryset(self):
+        queryset = Product.objects.filter(active=True).select_related(
+            'category',
+            'provider'
+        ).prefetch_related(
+            Prefetch('additional_images',
+                    queryset=ProductImage.objects.filter(is_active=True).order_by('order')),
+            Prefetch('provider_relationships',
+                    queryset=ProductProviderRelationship.objects.select_related('provider'))
+        )
+
+        if self._should_bypass_warehouse_filter():
+            return queryset
+
+        assigned_ids = self._get_assigned_warehouse_ids()
+        if not assigned_ids:
+            return queryset.none()
+
+        return queryset.filter(
+            inventory_items__location_id__in=assigned_ids,
+            inventory_items__active=True
+        ).distinct()
+
+    def filter_queryset(self, queryset):
+        for backend in self.filter_backends:
+            queryset = backend().filter_queryset(self.request, queryset, self)
+        return queryset
+
+    def get(self, request):
+        queryset = self.get_queryset()
+        queryset = self.filter_queryset(queryset)
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(queryset, request)
+
+        if page is not None:
+            serializer_class = self.get_serializer_class()
+            serializer = serializer_class(page, many=True, context={'request': request})
+            return paginator.get_paginated_response(serializer.data)
+
+        serializer_class = self.get_serializer_class()
+        serializer = serializer_class(queryset, many=True, context={'request': request})
+        return Response(serializer.data)
     
 class ProductDetailSimpleByCode(APIView):
     permission_classes = [PermissionsByRole]
@@ -147,9 +238,7 @@ class ProductDetailSimpleByCode(APIView):
         Actualiza un producto existente por código de barras
         """
         # Verificar permisos
-        if not (request.user.profile.is_editor or 
-                request.user.profile.is_supervisor or 
-                request.user.profile.is_administrator):
+        if not (request.user.profile.is_administrator or request.user.profile.is_seller_executive):
             raise PermissionDenied("No tiene permisos para actualizar productos")
             
         product = self.get_object(bar_code)
@@ -176,9 +265,7 @@ class ProductDetailSimpleByCode(APIView):
         Actualización parcial de un producto por código de barras
         """
         # Verificar permisos
-        if not (request.user.profile.is_editor or 
-                request.user.profile.is_supervisor or 
-                request.user.profile.is_administrator):
+        if not (request.user.profile.is_administrator or request.user.profile.is_seller_executive):
             raise PermissionDenied("No tiene permisos para actualizar productos")
             
         product = self.get_object(bar_code)
@@ -255,10 +342,8 @@ class ProductList(APIView):
         return Response(serializer.data)
 
     def post(self, request):
-        if not (request.user.profile.is_editor or 
-                request.user.profile.is_supervisor or 
-                request.user.profile.is_administrator):
-            raise PermissionDenied("No tiene permisos para crear productos")
+        if not request.user.profile.is_administrator:
+            raise PermissionDenied("Solo el gerente puede crear productos")
         
         # Pasar el usuario y la request al contexto del serializer
         serializer = ProductSerializer(

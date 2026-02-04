@@ -51,6 +51,7 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
     name: "",
     description: "",
     retail_price: 0,
+    wholesale_price: 0,
     cost_price: 0,
     category: 1,
     provider: undefined as number | undefined,
@@ -154,6 +155,7 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
         name: product.name,
         description: product.description || "",
         retail_price: product.retail_price,
+        wholesale_price: product.wholesale_price ?? 0,
         cost_price: product.cost_price,
         category: product.category,
         provider: providerId,
@@ -303,8 +305,20 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
       newErrors.retail_price = "Precio debe ser mayor a 0";
     }
 
+    if (formData.wholesale_price <= 0) {
+      newErrors.wholesale_price = "Precio al por mayor debe ser mayor a 0";
+    }
+
     if (formData.cost_price <= 0) {
       newErrors.cost_price = "Costo debe ser mayor a 0";
+    }
+
+    if (formData.wholesale_price < formData.cost_price) {
+      newErrors.wholesale_price = "Precio al por mayor debe ser mayor o igual al costo";
+    }
+
+    if (formData.retail_price < formData.wholesale_price) {
+      newErrors.retail_price = "Precio de venta debe ser mayor o igual al por mayor";
     }
 
     if (formData.retail_price <= formData.cost_price) {
@@ -574,6 +588,29 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
               />
               {errors.retail_price && (
                 <p className="text-red-500 text-xs mt-1">{errors.retail_price}</p>
+              )}
+            </div>
+
+            {/* Precio al por mayor */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Precio al por Mayor *
+              </label>
+              <input
+                type="number"
+                name="wholesale_price"
+                value={formData.wholesale_price}
+                onChange={handleInputChange}
+                min="0"
+                step="0.01"
+                className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition ${
+                  errors.wholesale_price ? "border-red-500" : "border-gray-300"
+                }`}
+                placeholder="0.00"
+                disabled={loading}
+              />
+              {errors.wholesale_price && (
+                <p className="text-red-500 text-xs mt-1">{errors.wholesale_price}</p>
               )}
             </div>
 

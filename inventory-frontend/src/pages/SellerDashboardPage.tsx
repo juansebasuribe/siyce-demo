@@ -12,6 +12,8 @@ import {
 import { useAuth } from '../shared/stores';
 import warehouseService, { type WarehouseAssignment } from '../shared/services/warehouseService';
 import { cartService } from '../features/products/services/cartService';
+import type { Product } from '../shared/types/product.types';
+import ProductDetailsModal from '../features/products/components/ProductDetailsModal';
 
 // Lazy load components
 const OrderHistory = lazy(() => import('../features/order/components/OrderHistory'));
@@ -35,6 +37,8 @@ const SellerDashboardPage: React.FC = () => {
   const [warehouseAssignments, setWarehouseAssignments] = useState<WarehouseAssignment[]>([]);
   const [loading, setLoading] = useState(true);
   const [cartItemCount, setCartItemCount] = useState(0);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
 
   // ========================
   // EFFECTS
@@ -83,6 +87,11 @@ const SellerDashboardPage: React.FC = () => {
     navigate('/auth/login', { replace: true });
   };
 
+  const handleViewProduct = (product: Product) => {
+    setSelectedProduct(product);
+    setIsDetailsOpen(true);
+  };
+
   // ========================
   // RENDER SECTIONS
   // ========================
@@ -115,7 +124,11 @@ const SellerDashboardPage: React.FC = () => {
       </div>
       
       <Suspense fallback={<div className="text-center py-12">Cargando productos...</div>}>
-        <ProductList onAddToCart={loadCartCount} />
+        <ProductList
+          onAddToCart={loadCartCount}
+          onViewProduct={handleViewProduct}
+          useAssignedWarehouse
+        />
       </Suspense>
     </div>
   );
@@ -238,6 +251,12 @@ const SellerDashboardPage: React.FC = () => {
         {activeSection === 'products' && renderProducts()}
         {activeSection === 'orders' && renderOrders()}
       </main>
+
+      <ProductDetailsModal
+        isOpen={isDetailsOpen}
+        product={selectedProduct}
+        onClose={() => setIsDetailsOpen(false)}
+      />
 
       {/* Botón flotante del carrito */}
       <button

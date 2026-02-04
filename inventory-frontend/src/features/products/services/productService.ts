@@ -197,6 +197,9 @@ class DataTransformer {
     formData.append('name', data.name);
     formData.append('bar_code', data.bar_code);
     formData.append('retail_price', data.retail_price.toString());
+    if (data.wholesale_price !== undefined) {
+      formData.append('wholesale_price', data.wholesale_price.toString());
+    }
     formData.append('cost_price', data.cost_price.toString());
     formData.append('category', data.category.toString());
 
@@ -240,6 +243,10 @@ class DataTransformer {
     // Campos numéricos - validar que sean números válidos
     if (data.retail_price !== undefined && !isNaN(data.retail_price) && data.retail_price > 0) {
       formData.append('retail_price', data.retail_price.toString());
+    }
+
+    if (data.wholesale_price !== undefined && !isNaN(data.wholesale_price) && data.wholesale_price > 0) {
+      formData.append('wholesale_price', data.wholesale_price.toString());
     }
     
     if (data.cost_price !== undefined && !isNaN(data.cost_price) && data.cost_price > 0) {
@@ -307,6 +314,7 @@ class DataTransformer {
       provider_relationships: product.provider_relationships || [],
       // Asegurar precios como números
       retail_price: Number(product.retail_price),
+      wholesale_price: Number(product.wholesale_price),
       current_price: Number(product.current_price),
       cost_price: Number(product.cost_price),
       total_stock: Number(product.total_stock),
@@ -378,6 +386,46 @@ export class ProductService {
     } catch (error) {
       console.error('Error al obtener productos:', error);
       throw new Error('Error al cargar la lista de productos');
+    }
+  }
+
+  /**
+   * Obtiene lista de productos filtrados por bodegas asignadas al usuario
+   */
+  async getAssignedProducts(
+    searchParams: ProductSearchParams = {},
+    warehouseId?: number | null
+  ): Promise<ProductListResponse> {
+    try {
+      const sanitizedFilters = FilterHelper.sanitizeFilters(searchParams);
+      const finalParams = {
+        ...sanitizedFilters,
+        page: searchParams.page || 1,
+        page_size: searchParams.page_size || PAGINATION_CONFIG.DEFAULT_PAGE_SIZE,
+        ordering: searchParams.ordering || FILTER_CONFIG.SORT_FIELDS.NAME
+      };
+
+      const queryParams = FilterHelper.buildSearchParams(finalParams);
+
+      if (warehouseId) {
+        queryParams.append('warehouse', warehouseId.toString());
+      }
+
+      const response = await apiClient.get<ProductSearchResponse>(
+        `${PRODUCT_API_ENDPOINTS.PRODUCTS_ASSIGNED}?${queryParams.toString()}`
+      );
+
+      const transformedResults = response.results.map((product: any) =>
+        DataTransformer.transformProductResponse(product)
+      );
+
+      return {
+        ...response,
+        results: transformedResults
+      };
+    } catch (error) {
+      console.error('Error al obtener productos asignados:', error);
+      throw new Error('Error al cargar la lista de productos asignados');
     }
   }
 

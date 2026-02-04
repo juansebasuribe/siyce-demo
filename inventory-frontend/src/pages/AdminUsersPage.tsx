@@ -9,7 +9,6 @@ import {
   Users,
   Shield,
   Edit2,
-  Trash2,
   UserCheck,
   UserX,
   ArrowLeft,
@@ -33,6 +32,7 @@ const ROLE_META: Record<UserRole, { label: string; badge: string; dot: string }>
   seller: { label: 'Vendedor', badge: 'bg-gray-100 text-gray-700', dot: 'bg-gray-400' },
 };
 const ROLE_VALUES = Object.keys(ROLE_META) as UserRole[];
+const ROLE_CREATE_OPTIONS: UserRole[] = ['manager', 'seller_tt', 'seller_executive'];
 
 interface EditState {
   open: boolean;
@@ -60,7 +60,7 @@ const AdminUsersPage = () => {
     last_name: '',
     phone_number: '',
     password: '',
-    role: 'seller' as UserRole,
+    role: 'manager' as UserRole,
   });
   const [createError, setCreateError] = useState<string | null>(null);
   const [createLoading, setCreateLoading] = useState(false);
@@ -79,7 +79,6 @@ const AdminUsersPage = () => {
   const canView = permissions.canAccess('users.view');
   const canCreate = permissions.canAccess('users.create');
   const canEdit = permissions.canAccess('users.edit');
-  const canDelete = permissions.canAccess('users.delete');
 
   const resolveRole = (user: User): { value: string; label: string } => {
     const rawRole = (user.profile?.role ?? (user as any).role) as string | undefined;
@@ -123,6 +122,16 @@ const AdminUsersPage = () => {
   useEffect(() => {
     if (canView) void fetchUsers();
   }, [canView]);
+
+  const handleCardFilter = (status: StatusFilter) => {
+    setStatusFilter(status);
+    setRoleFilter('all');
+    setSearch('');
+    setTimeout(() => {
+      const el = document.getElementById('users-table');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  };
 
   const filteredUsers = useMemo(() => {
     return users.filter((user) => {
@@ -171,7 +180,7 @@ const AdminUsersPage = () => {
       first_name: '',
       last_name: '',
       phone_number: '',
-      role: 'seller',
+      role: 'manager',
     });
   };
 
@@ -196,7 +205,7 @@ const AdminUsersPage = () => {
         last_name: '',
         phone_number: '',
         password: '',
-        role: 'seller' as UserRole,
+        role: 'manager' as UserRole,
       });
       setShowCreate(false);
       await fetchUsers();
@@ -218,7 +227,8 @@ const AdminUsersPage = () => {
         phone_number: editState.phone_number,
       });
 
-      if (editState.user.profile?.role !== editState.role) {
+      const currentRole = resolveRole(editState.user).value as UserRole;
+      if (currentRole !== editState.role) {
         await userService.changeUserRoleByUserId(editState.user.id, editState.role);
       }
 
@@ -248,21 +258,6 @@ const AdminUsersPage = () => {
     } catch (err: any) {
       console.error('Error cambiando estado:', err);
       setError(err.message || 'No se pudo cambiar el estado del usuario');
-    }
-  };
-
-  const handleDelete = async (user: User) => {
-    if (!canDelete) return;
-    if (!window.confirm(`¿Eliminar al usuario ${user.first_name}? Esta acción no se puede deshacer.`)) {
-      return;
-    }
-
-    try {
-      await userService.deleteUser(user.id);
-      setUsers((prev) => prev.filter((u) => u.id !== user.id));
-    } catch (err: any) {
-      console.error('Error eliminando usuario:', err);
-      setError(err.message || 'No se pudo eliminar el usuario');
     }
   };
 
@@ -353,6 +348,7 @@ const AdminUsersPage = () => {
             value={users.length}
             subtitle="Equipo registrado"
             pill="General"
+            onClick={() => handleCardFilter('all')}
           />
           <StatCard
             title="Activos"
@@ -360,6 +356,7 @@ const AdminUsersPage = () => {
             value={stats.active}
             subtitle="Con acceso vigente"
             pill="Operativos"
+            onClick={() => handleCardFilter('active')}
           />
           <StatCard
             title="Inactivos"
@@ -367,6 +364,7 @@ const AdminUsersPage = () => {
             value={stats.inactive}
             subtitle="Sin acceso"
             pill="Revisión"
+            onClick={() => handleCardFilter('inactive')}
           />
         </section>
 
@@ -448,9 +446,9 @@ const AdminUsersPage = () => {
                   value={createState.role}
                   onChange={(e) => setCreateState((prev) => ({ ...prev, role: e.target.value as UserRole }))}
                 >
-                  {Object.entries(ROLE_META).map(([value, meta]) => (
+                  {ROLE_CREATE_OPTIONS.map((value) => (
                     <option key={value} value={value}>
-                      {meta.label}
+                      {ROLE_META[value]?.label ?? value}
                     </option>
                   ))}
                 </select>
@@ -499,8 +497,8 @@ const AdminUsersPage = () => {
               onChange={(value) => setRoleFilter(value as UserRole | 'all')}
               options={[
                 { label: 'Todos', value: 'all' },
-                ...Object.entries(ROLE_META).map(([value, meta]) => ({
-                  label: meta.label,
+                ...ROLE_CREATE_OPTIONS.map((value) => ({
+                  label: ROLE_META[value]?.label ?? value,
                   value,
                 })),
               ]}
@@ -519,7 +517,7 @@ const AdminUsersPage = () => {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <section id="users-table" className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 text-sm">
               <thead className="bg-gray-50">
@@ -527,7 +525,6 @@ const AdminUsersPage = () => {
                   <th className="px-6 py-3 text-left font-semibold text-gray-600">Usuario</th>
                   <th className="px-6 py-3 text-left font-semibold text-gray-600">Rol</th>
                   <th className="px-6 py-3 text-left font-semibold text-gray-600">Estado</th>
-                  <th className="px-6 py-3 text-left font-semibold text-gray-600">Último acceso</th>
                   <th className="px-6 py-3 text-right font-semibold text-gray-600">Acciones</th>
                 </tr>
               </thead>
@@ -600,24 +597,6 @@ const AdminUsersPage = () => {
                           >
                             <Edit2 className="h-4 w-4" />
                           </button>
-                          <button
-                            onClick={() => handleDelete(user)}
-                            disabled={!canDelete || user.profile?.role === 'manager'}
-                            className={`rounded-full border border-gray-200 p-2 text-gray-500 transition ${
-                              !canDelete || user.profile?.role === 'manager'
-                                ? 'cursor-not-allowed opacity-40'
-                                : 'hover:border-rose-200 hover:text-rose-600'
-                            }`}
-                            title={
-                              !canDelete
-                                ? 'Sin permisos para eliminar'
-                                : user.profile?.role === 'manager'
-                                ? 'Los gerentes no pueden eliminarse'
-                                : 'Eliminar usuario'
-                            }
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -665,18 +644,23 @@ interface StatCardProps {
   value: number;
   icon: React.ReactNode;
   pill: string;
+  onClick?: () => void;
 }
 
-const StatCard = ({ title, subtitle, value, icon, pill }: StatCardProps) => (
-  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+const StatCard = ({ title, subtitle, value, icon, pill, onClick }: StatCardProps) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="group rounded-2xl border border-gray-200 bg-white p-5 text-left shadow-sm transition hover:border-gray-300 hover:shadow-md"
+  >
     <div className="flex items-center justify-between">
       <span className="text-xs font-semibold uppercase tracking-widest text-gray-400">{pill}</span>
-      <div className="rounded-full bg-gray-100 p-2 text-gray-500">{icon}</div>
+      <div className="rounded-full bg-gray-100 p-2 text-gray-500 group-hover:text-gray-700">{icon}</div>
     </div>
     <p className="mt-4 text-3xl font-bold text-gray-900">{value}</p>
     <p className="text-sm text-gray-500">{subtitle}</p>
     <p className="mt-1 text-sm font-semibold text-gray-800">{title}</p>
-  </div>
+  </button>
 );
 
 interface FilterSelectProps {
@@ -774,9 +758,9 @@ const EditDrawer = ({ state, setState, onClose, onSubmit, saving }: EditDrawerPr
                 setState((prev) => ({ ...prev, role: e.target.value as UserRole }))
               }
             >
-              {Object.entries(ROLE_META).map(([value, meta]) => (
+              {ROLE_CREATE_OPTIONS.map((value) => (
                 <option key={value} value={value}>
-                  {meta.label}
+                  {ROLE_META[value]?.label ?? value}
                 </option>
               ))}
             </select>

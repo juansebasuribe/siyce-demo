@@ -85,7 +85,7 @@ const WarehouseAssignmentManager: React.FC = () => {
         : (assignmentsData?.results || []);
       setAssignments(normalizedAssignments as WarehouseAssignment[]);
 
-      // Load users and merge with profiles to filter sellers
+      // Load users and merge with profiles to filter allowed roles
       const usersData = await userService.getUsers();
       let profiles: any[] = [];
       try {
@@ -102,24 +102,21 @@ const WarehouseAssignmentManager: React.FC = () => {
         ...u,
         profile: u.profile || (roleByUserId.has(u.id) ? { role: roleByUserId.get(u.id) } : undefined)
       }));
+      const allowedRoles = new Set(['manager', 'seller_tt', 'seller_executive']);
       // Si no hay perfiles (backend cayó o no expone), no filtrar para no dejar la lista vacía
       if (!profiles || profiles.length === 0) {
         setUsers(usersWithRole as User[]);
       } else {
-        const sellers = usersWithRole.filter((user: any) =>
-          user.profile?.role === 'seller' ||
-          user.profile?.role === 'seller_tt' ||
-          user.profile?.role === 'seller_executive'
+        const allowed = usersWithRole.filter((user: any) =>
+          allowedRoles.has(user.profile?.role)
         );
-        setUsers(sellers as User[]);
+        setUsers(allowed as User[]);
       }
 
       // Normalizar lista de usuarios: priorizar vendedores activos; si no hay, mostrar usuarios activos
       try {
         const preferred = usersWithRole.filter((user: any) =>
-          user.profile?.role === 'seller' ||
-          user.profile?.role === 'seller_tt' ||
-          user.profile?.role === 'seller_executive'
+          allowedRoles.has(user.profile?.role)
         );
         const activePreferred = (preferred as User[]).filter(u => u.is_active !== false);
         const activeUsers = (usersWithRole as User[]).filter(u => u.is_active !== false);
@@ -201,7 +198,7 @@ const WarehouseAssignmentManager: React.FC = () => {
     setError('');
 
     if (!selectedUser || !selectedWarehouse) {
-      setError('Vendedor y bodega son requeridos');
+      setError('Vendedor y ubicación son requeridos');
       return;
     }
 
@@ -279,10 +276,10 @@ const WarehouseAssignmentManager: React.FC = () => {
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-2xl font-bold text-gray-900">
-            Asignaciones de Bodegas
+            Asignaciones de Vendedores
           </h2>
           <p className="text-gray-600 mt-1">
-            Gestiona qué vendedores tienen acceso a cada bodega
+            Gestiona qué vendedores tienen acceso a cada ubicación
           </p>
         </div>
         <button
@@ -311,7 +308,7 @@ const WarehouseAssignmentManager: React.FC = () => {
 
       {/* Filters */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Buscar
@@ -320,21 +317,21 @@ const WarehouseAssignmentManager: React.FC = () => {
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Nombre de usuario o bodega..."
+              placeholder="Nombre de usuario o ubicación..."
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             />
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Filtrar por Bodega
+              Filtrar por Ubicación
             </label>
             <select
               value={filterWarehouse}
               onChange={(e) => setFilterWarehouse(e.target.value ? Number(e.target.value) : '')}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
-              <option value="">Todas las bodegas</option>
+              <option value="">Todas las ubicaciones</option>
               {locations.map(location => (
                 <option key={location.id} value={location.id}>
                   {location.name} ({location.code})
@@ -343,23 +340,7 @@ const WarehouseAssignmentManager: React.FC = () => {
             </select>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Filtrar por Rol
-            </label>
-            <select
-              value={filterRole}
-              onChange={(e) => setFilterRole(e.target.value ? Number(e.target.value) : '')}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="">Todos los roles</option>
-              {roles.map(role => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Filtro por rol removido */}
         </div>
       </div>
 
@@ -373,19 +354,13 @@ const WarehouseAssignmentManager: React.FC = () => {
                   Vendedor
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Bodega
+                  Ubicación
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Rol
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Estado
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Fecha Asignación
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Asignado por
                 </th>
                 <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Acciones
@@ -444,12 +419,6 @@ const WarehouseAssignmentManager: React.FC = () => {
                         {assignment.is_active ? 'Activa' : 'Inactiva'}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(assignment.assigned_date).toLocaleDateString('es-ES')}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {assignment.assigned_by_username || 'N/A'}
-                    </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <button
                         onClick={() => handleToggleAssignment(assignment)}
@@ -481,7 +450,7 @@ const WarehouseAssignmentManager: React.FC = () => {
           <div className="bg-white rounded-xl shadow-2xl max-w-md w-full">
             <div className="flex items-center justify-between p-6 border-b border-gray-200">
               <h3 className="text-xl font-bold text-gray-900">
-                Asignar Vendedor a Bodega
+                Asignar Vendedor
               </h3>
               <button
                 onClick={() => {
@@ -535,7 +504,7 @@ const WarehouseAssignmentManager: React.FC = () => {
               {/* Warehouse Select */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Bodega *
+                  Ubicación *
                 </label>
                 <select
                   value={selectedWarehouse}
@@ -543,7 +512,7 @@ const WarehouseAssignmentManager: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   required
                 >
-                  <option value="">Seleccionar bodega...</option>
+                  <option value="">Seleccionar ubicación...</option>
                   {locations.map(location => (
                     <option key={location.id} value={location.id}>
                       {location.name} ({location.code})
@@ -555,7 +524,7 @@ const WarehouseAssignmentManager: React.FC = () => {
               {/* Role Select */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Rol en bodega *
+                  Rol de asignación *
                 </label>
                 {roles.length === 0 ? (
                   <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 space-y-2">
@@ -587,16 +556,17 @@ const WarehouseAssignmentManager: React.FC = () => {
                     required
                   >
                     <option value="">Seleccionar rol...</option>
-                    {roles
-                      .slice()
-                      .sort((a, b) => a.name.localeCompare(b.name))
-                      .map(role => (
-                        <option key={role.id} value={role.id}>
-                          {role.name}
-                        </option>
-                      ))}
-                  </select>
-                )}
+                  {roles
+                    .filter((role) => role.role_type === 'warehouse_seller')
+                    .slice()
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map(role => (
+                      <option key={role.id} value={role.id}>
+                        {role.name}
+                      </option>
+                    ))}
+                </select>
+              )}
               </div>
 
               {/* Buttons */}

@@ -39,7 +39,7 @@ export const SimpleDashboardLayout: React.FC<SimpleDashboardLayoutProps> = ({
   };
 
   const navigationItems = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
+    { id: 'dashboard', label: 'Panel', icon: LayoutDashboard, href: '/panel' },
     { id: 'inventory', label: 'Inventario', icon: Package, href: '/inventory' },
     { id: 'products', label: 'Productos', icon: Package2, href: '/products' },
     { id: 'orders', label: 'Pedidos', icon: ShoppingCart, href: '/orders' },

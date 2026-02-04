@@ -177,6 +177,27 @@ export const OrderHistory: React.FC<OrderHistoryProps> = ({
     }
   };
 
+  const handleCancelOrder = async (order: Order) => {
+    if (!confirm('¿Cancelar esta orden?\n\nEsta acción marcará la orden como cancelada.')) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      await orderService.updateOrderStatus(order.order_uuid || order.id, {
+        status: 'CANCELLED' as any,
+        notes: 'Orden cancelada por el vendedor'
+      });
+      alert('✅ Orden cancelada exitosamente.');
+      await loadOrders();
+    } catch (err) {
+      console.error('Error al cancelar orden:', err);
+      alert('❌ Error al cancelar la orden. Por favor intenta nuevamente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Función para obtener el color del estado
   const getStatusColor = (status: string) => {
     const statusLower = status?.toLowerCase();
@@ -368,7 +389,7 @@ export const OrderHistory: React.FC<OrderHistoryProps> = ({
           </div>
         ) : (
           <>
-            <div className="overflow-hidden shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
+            <div className="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 md:rounded-lg">
               <table className="min-w-full divide-y divide-gray-300">
                 <thead className="bg-gray-50">
                   <tr>
@@ -448,6 +469,17 @@ export const OrderHistory: React.FC<OrderHistoryProps> = ({
                               className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 transition-colors text-xs font-medium"
                             >
                               ✅ Aprobar
+                            </button>
+                          )}
+                          {isSeller && (order.status === 'pending' || order.status === 'PENDING') && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCancelOrder(order);
+                              }}
+                              className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 transition-colors text-xs font-medium"
+                            >
+                              Cancelar
                             </button>
                           )}
                           
