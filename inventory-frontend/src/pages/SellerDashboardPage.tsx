@@ -12,7 +12,7 @@ import {
 import { useAuth } from '../shared/stores';
 import warehouseService, { type WarehouseAssignment } from '../shared/services/warehouseService';
 import { cartService } from '../features/products/services/cartService';
-import type { Product } from '../shared/types/product.types';
+import type { Product, ProductSimple } from '../shared/types/product.types';
 import ProductDetailsModal from '../features/products/components/ProductDetailsModal';
 
 // Lazy load components
@@ -87,8 +87,8 @@ const SellerDashboardPage: React.FC = () => {
     navigate('/auth/login', { replace: true });
   };
 
-  const handleViewProduct = (product: Product) => {
-    setSelectedProduct(product);
+  const handleViewProduct = (product: Product | ProductSimple) => {
+    setSelectedProduct(product as Product);
     setIsDetailsOpen(true);
   };
 
