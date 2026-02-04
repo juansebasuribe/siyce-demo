@@ -78,6 +78,7 @@ interface ProductWithStock {
   bar_code: string;
   description?: string;
   retail_price: number;
+  wholesale_price?: number;
   cost_price: number;
   category?: {
     id: number;
