@@ -139,6 +139,7 @@ export interface Product extends BaseModel {
   
   // Precios
   retail_price: number;                   // Precio de venta al público
+  wholesale_price: number;                // Precio de venta al por mayor
   current_price: number;                  // Precio actual según el rol del usuario
   cost_price: number;                     // Precio de costo
   

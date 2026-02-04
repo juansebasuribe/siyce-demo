@@ -123,7 +123,6 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
     setMessage('Escaneando código...');
     const hints = new Map();
     hints.set(DecodeHintType.TRY_HARDER, true);
-    hints.set(DecodeHintType.ALSO_INVERTED, true);
     const formatMap = {
       auto: [
         BarcodeFormat.CODE_128,
@@ -232,7 +231,7 @@ const BarcodeScanner: React.FC<BarcodeScannerProps> = ({
     if (!streamRef) return;
     const track = streamRef.getVideoTracks?.()[0];
     if (!track || !supportsTorch) return;
-    track.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(() => {});
+    track.applyConstraints({ advanced: [{ torch: torchOn }] } as any).catch(() => {});
   }, [torchOn, supportsTorch, streamRef]);
 
   if (!isOpen) {
