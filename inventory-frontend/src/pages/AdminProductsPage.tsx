@@ -1504,15 +1504,14 @@ export const AdminProductsPage: React.FC = () => {
           onProductCreated={handleProductSaved}
         />
       )}
-      <BarcodeScanner
-        isOpen={isScannerOpen}
-        onDetect={(code) => {
-          setSearchTerm(code);
-          setIsScannerOpen(false);
-        }}
-        onClose={() => setIsScannerOpen(false)}
-        instructions="Escanea el código de barras para buscar el producto."
-      />
+      {isScannerOpen && (
+        <BarcodeScanner
+          onScan={(code: string) => {
+            setSearchTerm(code.trim());           // ← va al buscador
+            setIsScannerOpen(false);
+          }}
+        />
+      )}
 
       {showEditModal && selectedProduct && (
         <ProductEditModal

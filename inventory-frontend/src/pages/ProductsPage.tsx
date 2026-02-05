@@ -17,10 +17,8 @@ import {
   GiftIcon,
   SparklesIcon,
   TagIcon,
-  StarIcon,
   ExclamationTriangleIcon
 } from '@heroicons/react/24/outline';
-import { ProductCard } from '../features/products/components/ProductCard';
 import { ProductList } from '../features/products/components/ProductList';
 import { categoryService } from '../shared/services/categoryService';
 import type { Category } from '../shared/types/product.types';

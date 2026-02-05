@@ -1,14 +1,12 @@
 ﻿// src/pages/panelCategoriesPage.tsx
 
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit, RefreshCw, FolderPlus, ArrowLeft, Home } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Plus, Trash2, Edit, RefreshCw, FolderPlus } from 'lucide-react';
 import { categoryService } from '../shared/services/categoryService';
 import type { Category } from '../shared/types/product.types';
 import AdminTopNav from '../shared/components/layout/AdminTopNav';
 
 export const AdminCategoriesPage: React.FC = () => {
-  const navigate = useNavigate();
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);

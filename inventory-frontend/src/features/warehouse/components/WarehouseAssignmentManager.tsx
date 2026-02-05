@@ -43,7 +43,7 @@ const WarehouseAssignmentManager: React.FC = () => {
 
   // Filters
   const [filterWarehouse, setFilterWarehouse] = useState<number | ''>('');
-  const [filterRole, setFilterRole] = useState<number | ''>('');
+  const [filterRole] = useState<number | ''>('');
   const [searchTerm, setSearchTerm] = useState('');
 
   // ========================

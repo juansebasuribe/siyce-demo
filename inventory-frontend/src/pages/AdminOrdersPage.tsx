@@ -1,8 +1,6 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  ArrowLeft,
-  Home,
   RefreshCw,
   Filter,
   Calendar,
@@ -13,7 +11,6 @@ import {
   Ban,
   Download
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { orderService } from '../features/products/services/orderService';
 import type { Order, OrderFilters, OrderStatus } from '../features/products/services/orderService';
 import AdminTopNav from '../shared/components/layout/AdminTopNav';
@@ -159,7 +156,6 @@ const formatCurrency = (value?: number | string | null): string => {
 };
 
 const AdminOrdersPage = () => {
-  const navigate = useNavigate();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all');
