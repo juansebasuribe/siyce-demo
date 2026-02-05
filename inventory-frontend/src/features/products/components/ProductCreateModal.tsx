@@ -59,8 +59,15 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
   const [detectedCode, setDetectedCode] = useState('');
 
   const handleBarcodeDetected = (code: string) => {
-    setDetectedCode(code);
-    setFormData(prev => ({ ...prev, bar_code: code }));
+    const cleanedCode = code.trim();
+    console.log("Código detectado en modal:", cleanedCode);   // ← pon esto para debug
+
+    setDetectedCode(cleanedCode);
+    setFormData(prev => {
+      const newData = { ...prev, bar_code: cleanedCode };
+      console.log("Nuevo formData.bar_code:", newData.bar_code); // debug
+      return newData;
+    });
     setIsScannerOpen(false);
   };
 
@@ -399,10 +406,7 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
             </div>
             {isScannerOpen && (
               <BarcodeScanner
-                isOpen={isScannerOpen}
-                onDetect={handleBarcodeDetected}
-                onClose={() => setIsScannerOpen(false)}
-                instructions="Apunta la cámara al código de barras del producto."
+                onScan={handleBarcodeDetected}
               />
             )}
               {errors.bar_code && <p className="text-red-500 text-xs mt-1">{errors.bar_code}</p>}

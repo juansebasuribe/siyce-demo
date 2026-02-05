@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Home, Save, XCircle } from 'lucide-react';
+import { Home, Save, XCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import AdminTopNav from '../shared/components/layout/AdminTopNav';
 import { providerService } from '../shared/services/providerService';

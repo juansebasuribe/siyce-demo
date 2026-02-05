@@ -71,17 +71,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     return 'text-green-600 bg-green-50';
   };
 
-  // Calcular porcentaje de descuento si hay descuento
-  const getDiscountPercentage = () => {
-    if (product.discount_percentage) {
-      return Math.round(product.discount_percentage);
-    }
-    if (product.retail_price && product.retail_price > product.current_price) {
-      return Math.round(((product.retail_price - product.current_price) / product.retail_price) * 100);
-    }
-    return null;
-  };
-
   const handleImageLoad = () => {
     setImageLoading(false);
   };
@@ -91,7 +80,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     setImageError(true);
   };
 
-  const discountPercentage = getDiscountPercentage();
   const displayPrice =
     priceType === 'wholesale'
       ? (isSellerExecutive ? customWholesale : wholesalePrice)

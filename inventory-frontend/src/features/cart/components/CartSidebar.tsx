@@ -33,7 +33,6 @@ interface CartSummary {
 interface CartSidebarProps {
   isOpen: boolean;
   onClose: () => void;
-  onCheckout?: () => void;
   onItemUpdate?: (item: CartItemFromService) => void;
   onItemRemove?: (itemId: number) => void;
   onCartChange?: () => void;  // ✅ Nuevo callback para actualizar contador
@@ -43,7 +42,6 @@ interface CartSidebarProps {
 export const CartSidebar: React.FC<CartSidebarProps> = ({
   isOpen,
   onClose,
-  onCheckout,
   onItemUpdate,
   onItemRemove,
   onCartChange,  // ✅ Recibir callback

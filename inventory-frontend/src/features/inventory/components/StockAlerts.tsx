@@ -6,7 +6,7 @@
  * FASE 7.3 - Componentes UI Profesionales
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { inventoryService } from '../../products/services/inventoryService';
 
 // Usar la interface del servicio para evitar conflictos
