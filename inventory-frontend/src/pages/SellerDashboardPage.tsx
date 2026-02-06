@@ -128,6 +128,7 @@ const SellerDashboardPage: React.FC = () => {
           onAddToCart={loadCartCount}
           onViewProduct={handleViewProduct}
           useAssignedWarehouse
+          showFilters={true}
         />
       </Suspense>
     </div>
