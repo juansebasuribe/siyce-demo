@@ -16,6 +16,7 @@ interface ProductCardProps {
   onEdit?: (product: Product) => void;
   showActions?: boolean;
   className?: string;
+  cartButtonSize?: 'sm' | 'md';
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({
@@ -24,7 +25,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   onViewDetails,
   onEdit,
   showActions = true,
-  className = ''
+  className = '',
+  cartButtonSize = 'md'
 }) => {
   const { user } = useAuth();
   const location = useLocation();
@@ -280,7 +282,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             >
               Ver detalles
             </button>
-            
             {product.active && product.in_stock && product.total_stock > 0 && (
               <button
                 onClick={(e) => {
@@ -290,7 +291,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     : (isSellerTat ? { priceType } : undefined);
                   onAddToCart?.(product, options);
                 }}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-3 rounded-md text-sm font-medium transition-colors duration-200"
+                className={`flex-1 bg-blue-600 hover:bg-blue-700 text-white rounded-md font-medium transition-colors duration-200 ${
+                  cartButtonSize === 'sm'
+                    ? 'py-1 px-2 text-xs'
+                    : 'py-2 px-3 text-sm'
+                }`}
               >
                 Agregar
               </button>

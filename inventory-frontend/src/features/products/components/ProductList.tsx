@@ -262,13 +262,13 @@ const ProductList: React.FC<ProductListProps> = ({
           
           {/* Búsqueda */}
           <form onSubmit={handleSearch} className="mb-4">
-            <div className="flex space-x-2">
+            <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Buscar productos..."
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex-1 min-w-[180px] px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="button"
@@ -282,6 +282,7 @@ const ProductList: React.FC<ProductListProps> = ({
               <button
                 type="submit"
                 className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                style={{ minWidth: 80 }}
               >
                 Buscar
               </button>
@@ -425,6 +426,7 @@ const ProductList: React.FC<ProductListProps> = ({
                   onAddToCart={handleAddToCart}
                   onViewDetails={onViewProduct}
                   onEdit={onEditProduct}
+                  cartButtonSize="sm"
                 />
               ))}
             </div>
