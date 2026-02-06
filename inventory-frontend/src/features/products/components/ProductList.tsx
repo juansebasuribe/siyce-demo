@@ -1,3 +1,5 @@
+import { ScanLine } from 'lucide-react';
+import BarcodeScanner from './BarcodeScanner';
 // src/features/products/components/ProductList.tsx
 
 
@@ -67,6 +69,7 @@ const ProductList: React.FC<ProductListProps> = ({
     active: initialFilters.active
   });
   const [searchInput, setSearchInput] = useState(initialFilters.search || '');
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   // Cargar productos
   const loadProducts = async (page: number = 1, currentFilters = filters) => {
@@ -132,8 +135,10 @@ const ProductList: React.FC<ProductListProps> = ({
   }, [refreshToken]);
 
   // Manejar búsqueda
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSearch = (e?: React.FormEvent) => {
+    if (e) {
+      e.preventDefault();
+    }
     const newFilters = { ...filters, search: searchInput };
     setFilters(newFilters);
     loadProducts(1, newFilters);
@@ -266,6 +271,15 @@ const ProductList: React.FC<ProductListProps> = ({
                 className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
+                type="button"
+                onClick={() => setIsScannerOpen(true)}
+                className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700 border border-gray-300"
+                title="Escanear código de barras"
+                style={{ minWidth: 40 }}
+              >
+                <ScanLine className="h-5 w-5" />
+              </button>
+              <button
                 type="submit"
                 className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
               >
@@ -273,6 +287,20 @@ const ProductList: React.FC<ProductListProps> = ({
               </button>
             </div>
           </form>
+
+          {isScannerOpen && (
+            <BarcodeScanner
+              onScan={(code: string) => {
+                setSearchInput(code);
+                setIsScannerOpen(false);
+                setTimeout(() => {
+                  handleSearch();
+                }, 100);
+              }}
+              onError={() => setIsScannerOpen(false)}
+              continuousMode={false}
+            />
+          )}
 
           {/* Filtros adicionales */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
