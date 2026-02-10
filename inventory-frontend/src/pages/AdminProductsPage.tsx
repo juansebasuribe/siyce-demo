@@ -756,8 +756,11 @@ export const AdminProductsPage: React.FC = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-    void fetchProducts(1);
-  }, [fetchProducts]);
+  }, [searchTerm, filterCategory, filterStock]);
+
+  useEffect(() => {
+    void fetchProducts(currentPage);
+  }, [currentPage, fetchProducts]);
 
   useEffect(() => {
     if (!openActionId) return;
