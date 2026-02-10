@@ -45,10 +45,6 @@ const CartPage: React.FC = () => {
   ) as string;
 
 
-  const isExecutive = userRole === 'seller_executive';
-  const sellerCanDiscount = isExecutive;
-  
-
   const [cart, setCart] = useState<Cart | null>(null);
   const [loading, setLoading] = useState(true);
   const [creatingOrder, setCreatingOrder] = useState(false);
@@ -57,7 +53,6 @@ const CartPage: React.FC = () => {
   const [selectedLocation, setSelectedLocation] = useState<number | ''>('');
   const [assignmentsLoading, setAssignmentsLoading] = useState(true);
   const [quantityInputs, setQuantityInputs] = useState<Record<string, string>>({});
-  const [discountInputs, setDiscountInputs] = useState<Record<string, string>>({});
 
   const items = cart?.items ?? [];
   const hasItems = items.length > 0;
@@ -140,24 +135,18 @@ const CartPage: React.FC = () => {
   useEffect(() => {
     if (!hasItems) {
       setQuantityInputs((prev) => (Object.keys(prev).length === 0 ? prev : {}));
-      setDiscountInputs((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
 
     const nextQty: Record<string, string> = {};
-    const nextDiscount: Record<string, string> = {};
 
     items.forEach((item) => {
       const key = item.product_bar_code || item.product_code || String(item.id);
       nextQty[key] = String(item.quantity ?? 0);
-      nextDiscount[key] = String(item.additional_discount_percent ?? 0);
     });
 
     setQuantityInputs((prev) => (
       JSON.stringify(prev) === JSON.stringify(nextQty) ? prev : nextQty
-    ));
-    setDiscountInputs((prev) => (
-      JSON.stringify(prev) === JSON.stringify(nextDiscount) ? prev : nextDiscount
     ));
   }, [hasItems, items]);
 

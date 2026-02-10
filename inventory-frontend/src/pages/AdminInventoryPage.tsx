@@ -120,7 +120,6 @@ const MovementModal: React.FC<MovementModalProps> = ({
   const [productSearch, setProductSearch] = useState('');
   const [showProductDropdown, setShowProductDropdown] = useState(false);
   const [productOptions, setProductOptions] = useState<Product[]>([]);
-  const [productSearchLoading, setProductSearchLoading] = useState(false);
   const searchTimerRef = useRef<number | null>(null);
 
   // Resetear y cargar datos cuando cambia el item o el tipo de movimiento
@@ -196,20 +195,16 @@ const MovementModal: React.FC<MovementModalProps> = ({
     const term = productSearch.trim();
     if (term.length < 2) {
       setProductOptions([]);
-      setProductSearchLoading(false);
       return;
     }
 
     searchTimerRef.current = window.setTimeout(async () => {
-      setProductSearchLoading(true);
       try {
         const results = await productService.searchProducts(term, 10);
         setProductOptions(results);
       } catch (error) {
         setProductOptions([]);
         console.error('Error al buscar productos:', error);
-      } finally {
-        setProductSearchLoading(false);
       }
     }, 300);
 
