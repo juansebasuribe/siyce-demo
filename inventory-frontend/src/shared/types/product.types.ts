@@ -271,6 +271,7 @@ export interface ProductFilters {
   price_min?: number;           // Precio mínimo
   price_max?: number;           // Precio máximo
   active?: boolean;             // Estado activo/inactivo
+  stock_status?: 'low' | 'over' | 'out' | 'normal'; 
 }
 
 export interface ProductSearchParams extends ProductFilters {
@@ -285,9 +286,21 @@ export interface ProductSearchParams extends ProductFilters {
 
 export interface ProductListResponse {
   count: number;
-  next: string | null;
-  previous: string | null;
+  total_pages: number;
+  current_page: number;
+  links: {
+    next: string | null;
+    previous: string | null;
+  };
+  stats?: ProductListStats;
   results: Product[] | ProductSimple[];
+}
+
+export interface ProductListStats {
+  total_products: number;
+  total_units: number;
+  low_stock: number;
+  inventory_value: number;
 }
 
 export interface ProductImageResponse {

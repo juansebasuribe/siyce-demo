@@ -1,6 +1,6 @@
 ﻿// src/pages/panelInventoryPage.tsx
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   RefreshCw,
   Package,
@@ -91,7 +91,6 @@ interface MovementModalProps {
   onNotify?: (type: 'success' | 'error', message: string) => void;
   type: MovementType;
   item?: InventoryItem;
-  products: Product[];
   locations: Location[];
 }
 
@@ -102,7 +101,6 @@ const MovementModal: React.FC<MovementModalProps> = ({
   onNotify,
   type,
   item,
-  products,
   locations
 }) => {
   const [formData, setFormData] = useState({
@@ -121,6 +119,9 @@ const MovementModal: React.FC<MovementModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [productSearch, setProductSearch] = useState('');
   const [showProductDropdown, setShowProductDropdown] = useState(false);
+  const [productOptions, setProductOptions] = useState<Product[]>([]);
+  const [productSearchLoading, setProductSearchLoading] = useState(false);
+  const searchTimerRef = useRef<number | null>(null);
 
   // Resetear y cargar datos cuando cambia el item o el tipo de movimiento
   useEffect(() => {
@@ -162,12 +163,12 @@ const MovementModal: React.FC<MovementModalProps> = ({
   }, [item, isOpen, type]);
 
   // Filtrar productos según búsqueda
-  const filteredProducts = products.filter(p => 
+  const filteredProducts = productOptions.filter(p => 
     p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
     p.bar_code.toLowerCase().includes(productSearch.toLowerCase())
   ).slice(0, 10); // Limitar a 10 resultados
 
-  const handleProductSelect = (product: typeof products[0]) => {
+  const handleProductSelect = (product: Product) => {
     setFormData({ ...formData, product_barcode: product.bar_code });
     setProductSearch(`${product.name} - ${product.bar_code}`);
     setShowProductDropdown(false);
@@ -187,6 +188,37 @@ const MovementModal: React.FC<MovementModalProps> = ({
       return () => document.removeEventListener('mousedown', handleClickOutside);
     }
   }, [showProductDropdown]);
+
+  useEffect(() => {
+    if (searchTimerRef.current) {
+      window.clearTimeout(searchTimerRef.current);
+    }
+    const term = productSearch.trim();
+    if (term.length < 2) {
+      setProductOptions([]);
+      setProductSearchLoading(false);
+      return;
+    }
+
+    searchTimerRef.current = window.setTimeout(async () => {
+      setProductSearchLoading(true);
+      try {
+        const results = await productService.searchProducts(term, 10);
+        setProductOptions(results);
+      } catch (error) {
+        setProductOptions([]);
+        console.error('Error al buscar productos:', error);
+      } finally {
+        setProductSearchLoading(false);
+      }
+    }, 300);
+
+    return () => {
+      if (searchTimerRef.current) {
+        window.clearTimeout(searchTimerRef.current);
+      }
+    };
+  }, [productSearch]);
 
   const getTitle = () => {
     switch (type) {
@@ -716,11 +748,10 @@ const MovementModal: React.FC<MovementModalProps> = ({
 export const AdminInventoryPage: React.FC = () => {
   const navigate = useNavigate();
   const toastTimerRef = useRef<number | null>(null);
+  const filtersDebounceRef = useRef<number | null>(null);
 
   // Estados principales
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
-  const [filteredItems, setFilteredItems] = useState<InventoryItem[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -733,6 +764,7 @@ export const AdminInventoryPage: React.FC = () => {
   // Paginación
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [sortKey, setSortKey] = useState<'product' | 'location' | 'stock' | 'minmax' | 'status'>('product');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -761,28 +793,30 @@ export const AdminInventoryPage: React.FC = () => {
   // CARGA DE DATOS CON CACHÉ
   // ========================================
 
-  const loadData = useCallback(async () => {
+  const fetchInventoryPage = useCallback(async (page = 1) => {
     setLoading(true);
     try {
       // Cargar inventario primero
-      const [inventoryResponse, productsResponse, locationsResponse] = await Promise.all([
-        inventoryService.getInventoryItems({ page_size: 500 }),
-        productService.getProducts({ page_size: 1000, ordering: 'name' })
-          .catch(() => ({ results: [] })),
+      const inventoryFilters: Parameters<typeof inventoryService.getInventoryItems>[0] = {
+        page,
+        page_size: ITEMS_PER_PAGE,
+        search: searchTerm.trim() || undefined,
+        warehouse: filterLocation || undefined,
+        low_stock: filterStock === 'low',
+        overstock: filterStock === 'over',
+        out_of_stock: filterStock === 'out'
+      };
+
+      const [inventoryResponse, locationsResponse] = await Promise.all([
+        inventoryService.getInventoryItems(inventoryFilters),
         warehouseService.getLocations()
           .catch(() => [])
       ]);
 
       const items = inventoryResponse.results || [];
       setInventoryItems(items);
-
-      const productList = (productsResponse.results || []).map((p: any) => ({
-        id: p.id,
-        bar_code: p.bar_code,
-        name: p.name,
-        retail_price: p.retail_price
-      }));
-      setProducts(productList);
+      setTotalPages(inventoryResponse.total_pages || 1);
+      setTotalCount(inventoryResponse.count || items.length);
 
       const locationList = (locationsResponse || []).map((l: any) => ({
         id: l.id,
@@ -790,29 +824,12 @@ export const AdminInventoryPage: React.FC = () => {
         name: l.name
       }));
       setLocations(locationList);
-
-      // Calcular estadísticas
-      const lowStock = items.filter(i => i.needs_restock).length;
-      const outOfStock = items.filter(i => i.current_stock === 0).length;
-      const overStock = items.filter(i => i.overstock).length;
-      const normalStock = items.filter(
-        i => i.current_stock > 0 && !i.needs_restock && !i.overstock
-      ).length;
-
-      setStats({
-        totalItems: items.length,
-        lowStock,
-        outOfStock,
-        normalStock,
-        overStock,
-        totalValue: 0
-      });
     } catch (error) {
       console.error('Error al cargar datos:', error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filterLocation, filterStock, searchTerm]);
 
   const handleExportInventory = async () => {
     setExporting(true);
@@ -853,55 +870,75 @@ export const AdminInventoryPage: React.FC = () => {
   }, [openHeaderActions]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    void fetchInventoryPage(currentPage);
+  }, [currentPage, fetchInventoryPage]);
+
+  const loadGlobalStats = useCallback(async () => {
+    try {
+      const statsResponse = await inventoryService.getInventoryStats();
+      const toSafeNumber = (value: number | string | undefined | null) => {
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      const total = toSafeNumber(statsResponse.total_items);
+      const lowStock = toSafeNumber(statsResponse.low_stock_items);
+      const overStock = toSafeNumber(statsResponse.overstock_items);
+      const outOfStock = toSafeNumber(statsResponse.out_of_stock_items);
+      const normalStock = Math.max(0, total - lowStock - overStock - outOfStock);
+      setStats({
+        totalItems: total,
+        lowStock,
+        outOfStock,
+        normalStock,
+        overStock,
+        totalValue: toSafeNumber(statsResponse.total_value)
+      });
+    } catch (error) {
+      console.error('Error al cargar estadísticas globales:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadGlobalStats();
+  }, [loadGlobalStats]);
+
+  useEffect(() => {
+    if (filtersDebounceRef.current) {
+      window.clearTimeout(filtersDebounceRef.current);
+    }
+    filtersDebounceRef.current = window.setTimeout(() => {
+      setCurrentPage(1);
+    }, 300);
+
+    return () => {
+      if (filtersDebounceRef.current) {
+        window.clearTimeout(filtersDebounceRef.current);
+      }
+    };
+  }, [searchTerm, filterLocation, filterStock]);
 
   // ========================================
   // FILTRADO Y PAGINACIÓN
   // ========================================
 
-  useEffect(() => {
-    let filtered = inventoryItems;
-
-    // Filtro de búsqueda
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(
-        item =>
-          item.product_name.toLowerCase().includes(term) ||
-          item.product_code.toLowerCase().includes(term) ||
-          item.warehouse_name.toLowerCase().includes(term) ||
-          item.warehouse_code.toLowerCase().includes(term) ||
-          (item.flooor || '').toLowerCase().includes(term) ||
-          (item.aisle || '').toLowerCase().includes(term) ||
-          (item.shelf || '').toLowerCase().includes(term) ||
-          (item.bin || '').toLowerCase().includes(term) ||
-          (item.columnn || '').toLowerCase().includes(term)
-      );
+  const filteredItems = useMemo(() => {
+    switch (filterStock) {
+      case 'out':
+        return inventoryItems.filter(item => item.current_stock === 0);
+      case 'low':
+        return inventoryItems.filter(
+          item => item.needs_restock && item.current_stock > 0
+        );
+      case 'over':
+        return inventoryItems.filter(item => item.overstock);
+      case 'normal':
+        return inventoryItems.filter(
+          item => item.current_stock > 0 && !item.needs_restock && !item.overstock
+        );
+      default:
+        return inventoryItems;
     }
-
-    // Filtro de ubicación
-    if (filterLocation) {
-      filtered = filtered.filter(item => item.warehouse_code === filterLocation);
-    }
-
-    // Filtro de stock
-    if (filterStock === 'low') {
-      filtered = filtered.filter(item => item.needs_restock);
-    } else if (filterStock === 'out') {
-      filtered = filtered.filter(item => item.current_stock === 0);
-    } else if (filterStock === 'over') {
-      filtered = filtered.filter(item => item.overstock);
-    } else if (filterStock === 'normal') {
-      filtered = filtered.filter(
-        item => item.current_stock > 0 && !item.needs_restock && !item.overstock
-      );
-    }
-
-    setFilteredItems(filtered);
-    setTotalPages(Math.ceil(filtered.length / ITEMS_PER_PAGE));
-    setCurrentPage(1);
-  }, [inventoryItems, searchTerm, filterLocation, filterStock]);
+  }, [inventoryItems, filterStock]);
 
 
   // ========================================
@@ -930,8 +967,9 @@ export const AdminInventoryPage: React.FC = () => {
     setShowMovementModal(false); // Asegurar que esté cerrado
     
     // Recargar datos
-    void loadData();
+    void fetchInventoryPage(currentPage);
 
+    void loadGlobalStats();
     setToast({ type: 'success', message: 'Movimiento registrado correctamente.' });
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
@@ -1012,10 +1050,7 @@ export const AdminInventoryPage: React.FC = () => {
     return aStatus.localeCompare(bStatus) * dir;
   });
 
-  const paginatedItems = sortedItems.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
+  const paginatedItems = sortedItems;
 
   // ========================================
   // RENDER
@@ -1051,7 +1086,7 @@ export const AdminInventoryPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={loadData}
+              onClick={() => fetchInventoryPage(currentPage)}
               disabled={loading}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${COLORS.secondary} disabled:opacity-50`}
             >
@@ -1471,11 +1506,11 @@ export const AdminInventoryPage: React.FC = () => {
               <div className="flex items-center justify-between border-t border-gray-200 px-6 py-4">
                 <div className="text-sm text-gray-600">
                   Mostrando{' '}
-                  <span className="font-semibold">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> a{' '}
+                  <span className="font-semibold">{totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1}</span> a{' '}
                   <span className="font-semibold">
-                    {Math.min(currentPage * ITEMS_PER_PAGE, filteredItems.length)}
+                    {totalCount === 0 ? 0 : Math.min(currentPage * ITEMS_PER_PAGE, totalCount)}
                   </span>{' '}
-                  de <span className="font-semibold">{filteredItems.length}</span> items
+                  de <span className="font-semibold">{totalCount}</span> items
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -1512,7 +1547,6 @@ export const AdminInventoryPage: React.FC = () => {
         onNotify={handleNotify}
         type={movementType}
         item={selectedItem}
-        products={products}
         locations={locations}
       />
 

@@ -34,6 +34,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const role = user?.profile?.role;
   const isSellerTat = role === 'seller_tt' || isSellerTatView;
   const isSellerExecutive = role === 'seller_executive';
+  const showOnlyRetail = isSellerTat;
   const [imageLoading, setImageLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
 
@@ -43,14 +44,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const retailPrice = Number(product.retail_price) || 0;
   const wholesalePrice = Number((product as any).wholesale_price ?? 0) || 0;
   const [priceType, setPriceType] = useState<'retail' | 'wholesale'>(
-    isSellerTat ? 'wholesale' : 'retail'
+    showOnlyRetail ? 'retail' : 'retail'
   );
   const [customRetail, setCustomRetail] = useState(retailPrice);
   const [customWholesale, setCustomWholesale] = useState(wholesalePrice);
   
   React.useEffect(() => {
-    setPriceType(isSellerTat ? 'wholesale' : 'retail');
-  }, [isSellerTat]);
+    setPriceType(showOnlyRetail ? 'retail' : 'retail');
+  }, [showOnlyRetail]);
 
   React.useEffect(() => {
     setCustomRetail(retailPrice);
@@ -83,11 +84,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   };
 
   const displayPrice =
-    priceType === 'wholesale'
-      ? (isSellerExecutive ? customWholesale : wholesalePrice)
-      : (isSellerExecutive ? customRetail : retailPrice);
+    showOnlyRetail
+      ? (isSellerExecutive ? customRetail : retailPrice)
+      : priceType === 'wholesale'
+        ? (isSellerExecutive ? customWholesale : wholesalePrice)
+        : (isSellerExecutive ? customRetail : retailPrice);
   const showRetailComparison =
-    Boolean(product.retail_price && product.retail_price > displayPrice && !isSellerTatView);
+    Boolean(product.retail_price && product.retail_price > displayPrice && !isSellerTatView && !showOnlyRetail);
 
   return (
     <div 
@@ -167,101 +170,102 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             )}
           </div>
 
-          {(isSellerTat || isSellerExecutive) && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
-                <span className="font-medium text-gray-700">Precio:</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPriceType('retail');
-                  }}
-                  className={`rounded-full border px-2 py-1 ${
-                    priceType === 'retail'
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  Detal
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPriceType('wholesale');
-                  }}
-                  className={`rounded-full border px-2 py-1 ${
-                    priceType === 'wholesale'
-                      ? 'border-blue-600 bg-blue-50 text-blue-700'
-                      : 'border-gray-200 text-gray-600 hover:border-gray-300'
-                  }`}
-                >
-                  Distribuidor
-                </button>
-              </div>
-
-              {isSellerExecutive ? (
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="flex flex-col gap-1">
-                    <span className="text-gray-600">Detal</span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={Number.isNaN(customRetail) ? '' : customRetail}
-                      onChange={(e) => {
-                        const value = Number(e.target.value);
-                        setCustomRetail(Number.isNaN(value) ? 0 : value);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-md border border-gray-200 px-2 py-1 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1">
-                    <span className="text-gray-600">Distribuidor</span>
-                    <input
-                      type="number"
-                      min="0"
-                      value={Number.isNaN(customWholesale) ? '' : customWholesale}
-                      onChange={(e) => {
-                        const value = Number(e.target.value);
-                        setCustomWholesale(Number.isNaN(value) ? 0 : value);
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full rounded-md border border-gray-200 px-2 py-1 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </label>
-                </div>
-              ) : (
-                <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
-                  <div
-                    className={`rounded-md border px-2 py-2 ${
+          {showOnlyRetail ? null :
+            ((isSellerTat || isSellerExecutive) && (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+                  <span className="font-medium text-gray-700">Precio:</span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPriceType('retail');
+                    }}
+                    className={`rounded-full border px-2 py-1 ${
                       priceType === 'retail'
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-200'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
                     }`}
                   >
-                    <div className="text-gray-500">Detal</div>
-                    <div className="font-semibold text-gray-900">
-                      {formatPrice(retailPrice)}
-                    </div>
-                  </div>
-                  <div
-                    className={`rounded-md border px-2 py-2 ${
+                    Detal
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPriceType('wholesale');
+                    }}
+                    className={`rounded-full border px-2 py-1 ${
                       priceType === 'wholesale'
-                        ? 'border-blue-500 bg-blue-50'
-                        : 'border-gray-200'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-gray-200 text-gray-600 hover:border-gray-300'
                     }`}
                   >
-                    <div className="text-gray-500">Distribuidor</div>
-                    <div className="font-semibold text-gray-900">
-                      {formatPrice(wholesalePrice)}
+                    Distribuidor
+                  </button>
+                </div>
+
+                {isSellerExecutive ? (
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-gray-600">Detal</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={Number.isNaN(customRetail) ? '' : customRetail}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          setCustomRetail(Number.isNaN(value) ? 0 : value);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full rounded-md border border-gray-200 px-2 py-1 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-gray-600">Distribuidor</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={Number.isNaN(customWholesale) ? '' : customWholesale}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          setCustomWholesale(Number.isNaN(value) ? 0 : value);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full rounded-md border border-gray-200 px-2 py-1 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 text-xs text-gray-600">
+                    <div
+                      className={`rounded-md border px-2 py-2 ${
+                        priceType === 'retail'
+                          ? 'border-blue-500 bg-blue-50'
+                          : 'border-gray-200'
+                      }`}
+                    >
+                      <div className="text-gray-500">Detal</div>
+                      <div className="font-semibold text-gray-900">
+                        {formatPrice(retailPrice)}
+                      </div>
+                    </div>
+                    <div
+                      className={`rounded-md border px-2 py-2 ${
+                        priceType === 'wholesale'
+                          ? 'border-blue-500 bg-blue-50'
+                          : 'border-gray-200'
+                      }`}
+                    >
+                      <div className="text-gray-500">Distribuidor</div>
+                      <div className="font-semibold text-gray-900">
+                        {formatPrice(wholesalePrice)}
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            ))}
         </div>
 
         {/* Stock */}

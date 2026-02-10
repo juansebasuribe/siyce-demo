@@ -432,48 +432,6 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
               {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
             </div>
 
-            {/* Precio */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                <DollarSign className="w-4 h-4 inline mr-1" />
-                Precio de Venta *
-              </label>
-              <input
-                type="number"
-                name="retail_price"
-                value={formData.retail_price ? formData.retail_price : ''}
-                onChange={handleInputChange}
-                step="0.01"
-                min="0"
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors ${
-                  errors.retail_price ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                }`}
-                placeholder="0.00"
-                required
-              />
-              {errors.retail_price && <p className="text-red-500 text-xs mt-1">{errors.retail_price}</p>}
-            </div>
-
-            {/* Precio por mayor */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                <DollarSign className="w-4 h-4 inline mr-1" />
-                Precio por Mayor
-              </label>
-              <input
-                type="number"
-                name="wholesale_price"
-                value={formData.wholesale_price ? formData.wholesale_price : ''}
-                onChange={handleInputChange}
-                step="0.01"
-                min="0"
-                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors ${
-                  errors.wholesale_price ? 'border-red-300 bg-red-50' : 'border-gray-300'
-                }`}
-                placeholder="0.00"
-              />
-              {errors.wholesale_price && <p className="text-red-500 text-xs mt-1">{errors.wholesale_price}</p>}
-            </div>
 
             {/* Costo */}
             <div>
@@ -496,12 +454,59 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
               {errors.cost_price && <p className="text-red-500 text-xs mt-1">{errors.cost_price}</p>}
             </div>
 
+            {/* Precio por mayor */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <DollarSign className="w-4 h-4 inline mr-1" />
+                Precio distribuidor
+              </label>
+              <input
+                type="number"
+                name="wholesale_price"
+                value={formData.wholesale_price ? formData.wholesale_price : ''}
+                onChange={handleInputChange}
+                step="0.01"
+                min="0"
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors ${
+                  errors.wholesale_price ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                }`}
+                placeholder="0.00"
+              />
+              {errors.wholesale_price && <p className="text-red-500 text-xs mt-1">{errors.wholesale_price}</p>}
+            </div>
+
+            {/* Precio */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                <DollarSign className="w-4 h-4 inline mr-1" />
+                Precio detal
+              </label>
+              <input
+                type="number"
+                name="retail_price"
+                value={formData.retail_price ? formData.retail_price : ''}
+                onChange={handleInputChange}
+                step="0.01"
+                min="0"
+                className={`w-full px-4 py-3 border rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors ${
+                  errors.retail_price ? 'border-red-300 bg-red-50' : 'border-gray-300'
+                }`}
+                placeholder="0.00"
+                required
+              />
+              {errors.retail_price && <p className="text-red-500 text-xs mt-1">{errors.retail_price}</p>}
+            </div>
+
+            
+
+            
+
             {/* Categoría */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                <Tag className="w-4 h-4 inline mr-1" />
-                Categoría *
-              </label>
+                  <Tag className="w-4 h-4 inline mr-1" />
+                  Categoría *
+                </label>
               <select
                 name="category"
                 value={formData.category}
@@ -524,9 +529,9 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
             {/* Proveedor */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                <Users className="w-4 h-4 inline mr-1" />
-                Proveedor *
-              </label>
+                  <Users className="w-4 h-4 inline mr-1" />
+                  Proveedor *
+                </label>
               <select
                 name="provider"
                 value={formData.provider ?? ''}

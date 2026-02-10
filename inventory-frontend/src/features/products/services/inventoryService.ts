@@ -151,6 +151,7 @@ interface InventoryFilter {
   product_code?: string;
   low_stock?: boolean;
   overstock?: boolean;
+  out_of_stock?: boolean;
   page?: number;
   page_size?: number;
 }
@@ -324,7 +325,8 @@ export class InventoryService {
       if (filters.warehouse) params.append('location', filters.warehouse); // Backend usa 'location'
       if (filters.product_code) params.append('product__bar_code', filters.product_code); // Filtro correcto
       if (filters.low_stock) params.append('needs_restock', 'true'); // Backend usa 'needs_restock'
-      if (filters.overstock) params.append('overstock', 'true');
+    if (filters.overstock) params.append('overstock', 'true');
+    if (filters.out_of_stock) params.append('out_of_stock', 'true');
       if (filters.page) params.append('page', filters.page.toString());
       if (filters.page_size) params.append('page_size', filters.page_size.toString());
 
@@ -559,9 +561,9 @@ export class InventoryService {
   /**
    * Obtiene items con stock bajo
    */
-  async getLowStockItems(): Promise<InventoryItem[]> {
+  async getLowStockItems(): Promise<InventoryListResponse> {
     try {
-      return await apiClient.get<InventoryItem[]>(
+      return await apiClient.get<InventoryListResponse>(
         INVENTORY_ENDPOINTS.LOW_STOCK
       );
     } catch (error) {
@@ -573,9 +575,9 @@ export class InventoryService {
   /**
    * Obtiene items con sobrestock
    */
-  async getOverstockItems(): Promise<InventoryItem[]> {
+  async getOverstockItems(): Promise<InventoryListResponse> {
     try {
-      return await apiClient.get<InventoryItem[]>(
+      return await apiClient.get<InventoryListResponse>(
         INVENTORY_ENDPOINTS.OVERSTOCK
       );
     } catch (error) {
@@ -700,8 +702,8 @@ export class InventoryService {
     try {
       const [
         itemsResponse,
-        lowStockItems,
-        overstockItems,
+        lowStockItemsResponse,
+        overstockItemsResponse,
       ] = await Promise.all([
         this.getInventoryItems({ page_size: 1 }),
         this.getLowStockItems(),
@@ -717,8 +719,8 @@ export class InventoryService {
 
       return {
         total_items: itemsResponse.count,
-        low_stock_items: lowStockItems.length,
-        overstock_items: overstockItems.length,
+        low_stock_items: lowStockItemsResponse.count,
+        overstock_items: overstockItemsResponse.count,
         out_of_stock_items: allItems.results.filter(item => item.current_stock === 0).length,
         total_value: totalValue,
         average_stock_level: Math.round(averageStock * 100) / 100,

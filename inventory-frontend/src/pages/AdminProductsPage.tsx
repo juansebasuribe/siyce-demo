@@ -86,8 +86,6 @@ interface ProductWithStock {
   };
   main_image?: string | null;
   total_stock: number;
-  // NOTA: minimum_stock y maximum_stock NO existen a nivel de producto
-  // Se almacenan en InventoryItem por ubicación
   stock_by_location: InventoryItem[];
   needs_restock?: boolean;
   primary_provider?: ProductType['primary_provider'];
@@ -134,23 +132,19 @@ const formatCurrency = (value: number): string =>
     minimumFractionDigits: 0
   }).format(Number.isFinite(value) ? value : 0);
 
-const groupInventoryByProduct = (items: InventoryItem[]): Record<string, InventoryItem[]> => {
-  return items.reduce<Record<string, InventoryItem[]>>((acc, item) => {
-    const key = item.product_code;
-    if (!acc[key]) {
-      acc[key] = [];
-    }
-    acc[key].push(item);
-    return acc;
-  }, {});
-};
+const normalizeProduct = (product: ProductType): ProductWithStock => {
+  const stockSource = Array.isArray(product.stock_by_location)
+    ? product.stock_by_location
+    : Object.values(product.stock_by_location || {});
 
-const toProductWithStock = (
-  product: ProductType,
-  inventoryItems: InventoryItem[] = []
-): ProductWithStock => {
-  const totalStock = inventoryItems.reduce((sum, item) => sum + (item.current_stock || 0), 0);
-  const needsRestock = inventoryItems.some(item => item.needs_restock);
+  const normalizedStock = stockSource.map((location: any) => ({
+    ...location,
+    product_code: product.bar_code,
+    product_name: product.name,
+    current_stock: Number(location.current_stock ?? 0),
+    minimum_stock: Number(location.minimum_stock ?? 0),
+    maximum_stock: Number(location.maximum_stock ?? 0)
+  }));
 
   return {
     id: product.id,
@@ -158,16 +152,15 @@ const toProductWithStock = (
     bar_code: product.bar_code,
     description: product.description,
     retail_price: product.retail_price,
+    wholesale_price: product.wholesale_price,
     cost_price: product.cost_price,
     category: product.category
       ? { id: Number(product.category), name: product.category_name || '' }
       : undefined,
     main_image: product.main_image,
-    total_stock: totalStock || product.total_stock || 0,
-    // NOTA: minimum_stock y maximum_stock están en cada ubicación (InventoryItem),
-    // no a nivel de producto
-    stock_by_location: inventoryItems,
-    needs_restock: needsRestock,
+    total_stock: Number(product.total_stock || 0),
+    stock_by_location: normalizedStock,
+    needs_restock: Boolean(product.needs_restock),
     primary_provider: product.primary_provider,
     primary_cost_price: product.primary_cost_price,
     provider_relationships: product.provider_relationships || []
@@ -655,7 +648,6 @@ export const AdminProductsPage: React.FC = () => {
 
   // Estados principales
   const [products, setProducts] = useState<ProductWithStock[]>([]);
-  const [filteredProducts, setFilteredProducts] = useState<ProductWithStock[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(false);
@@ -693,61 +685,79 @@ export const AdminProductsPage: React.FC = () => {
   // CARGA DE DATOS
   // ========================================
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadMetadata = useCallback(async () => {
     try {
-      const [categoryResponse, productsResponse, inventoryResponse, locationsResponse] = await Promise.all([
+      const [categoryResponse, locationsResponse] = await Promise.all([
         categoryService.getCategories(),
-        // Backend solo expone /simple/ para productos
-        productService.getProducts({ page_size: 500, ordering: 'name' }),
-        inventoryService.getInventoryItems({ page_size: 1000 }).catch(() => ({ results: [] })),
         warehouseService.getLocations().catch(() => [])
       ]);
 
-      const inventoryByProduct = groupInventoryByProduct(inventoryResponse.results || []);
-      const productResults = (productsResponse.results as ProductType[]) || [];
-      
-      const mappedProducts = productResults
-        .map(product => toProductWithStock(product, inventoryByProduct[product.bar_code]))
-        .sort((a, b) => a.name.localeCompare(b.name));
-
-      setProducts(mappedProducts);
       setCategories(
         categoryResponse
           .map(cat => ({ id: cat.id, name: cat.name }))
           .sort((a, b) => a.name.localeCompare(b.name))
       );
+
       const locationList = (locationsResponse || []).map((l: any) => ({
         id: l.id,
         code: l.code,
         name: l.name
       }));
       setLocations(locationList);
-
-      // Calcular estadísticas
-      const totalUnits = mappedProducts.reduce((sum, p) => sum + (p.total_stock || 0), 0);
-      const lowStock = mappedProducts.filter(p => p.needs_restock).length;
-      const inventoryValue = mappedProducts.reduce(
-        (sum, p) => sum + (p.total_stock || 0) * (p.cost_price || 0),
-        0
-      );
-
-      setStats({
-        totalProducts: mappedProducts.length,
-        totalUnits,
-        lowStock,
-        inventoryValue
-      });
     } catch (error) {
-      console.error('Error al cargar datos:', error);
-    } finally {
-      setLoading(false);
+      console.error('Error al cargar categorías o ubicaciones:', error);
     }
   }, []);
 
+  const fetchProducts = useCallback(async (page = 1) => {
+    setLoading(true);
+    try {
+      const categoryId = filterCategory ? Number(filterCategory) : undefined;
+      const stockStatus = filterStock !== 'all' ? filterStock : undefined;
+      const searchValue = searchTerm.trim() || undefined;
+
+      const response = await productService.getProducts({
+        page,
+        page_size: ITEMS_PER_PAGE,
+        ordering: 'name',
+        search: searchValue,
+        category: categoryId,
+        stock_status: stockStatus
+      });
+
+      const normalizedProducts = (response.results as ProductType[]).map(product => normalizeProduct(product));
+      setProducts(normalizedProducts);
+      setTotalPages(Math.max(1, response.total_pages || 1));
+      setCurrentPage(response.current_page || page);
+
+      const statsPayload = response.stats ?? {
+        total_products: response.count ?? normalizedProducts.length,
+        total_units: 0,
+        low_stock: 0,
+        inventory_value: 0
+      };
+
+      setStats({
+        totalProducts: response.count ?? statsPayload.total_products ?? normalizedProducts.length,
+        totalUnits: statsPayload.total_units ?? 0,
+        lowStock: statsPayload.low_stock ?? 0,
+        inventoryValue: statsPayload.inventory_value ?? 0
+      });
+    } catch (error) {
+      console.error('Error al cargar productos:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [searchTerm, filterCategory, filterStock]);
+
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    void loadMetadata();
+  }, [loadMetadata]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+    void fetchProducts(1);
+  }, [fetchProducts]);
 
   useEffect(() => {
     if (!openActionId) return;
@@ -763,72 +773,12 @@ export const AdminProductsPage: React.FC = () => {
   }, [openActionId]);
 
   // ========================================
-  // FILTRADO Y PAGINACIÓN
-  // ========================================
-
-  useEffect(() => {
-    let filtered = products;
-
-    const hasOverstock = (product: ProductWithStock) =>
-      product.stock_by_location?.some(location => location.overstock) ?? false;
-
-    // Filtro de búsqueda
-    if (searchTerm.trim()) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter(p => {
-        const categoryName = p.category?.name?.toLowerCase() || '';
-        const providerName = p.primary_provider?.name?.toLowerCase() || '';
-        const providerMatch = p.provider_relationships?.some(rel =>
-          rel.provider_name?.toLowerCase().includes(term)
-        );
-
-        return (
-          p.name.toLowerCase().includes(term) ||
-          p.bar_code.toLowerCase().includes(term) ||
-          p.description?.toLowerCase().includes(term) ||
-          categoryName.includes(term) ||
-          providerName.includes(term) ||
-          Boolean(providerMatch)
-        );
-      });
-    }
-
-    // Filtro de categoría
-    if (filterCategory) {
-      const categoryId = Number(filterCategory);
-      filtered = filtered.filter(p => p.category?.id === categoryId);
-    }
-
-    // Filtro de stock
-    if (filterStock === 'out') {
-      filtered = filtered.filter(p => (p.total_stock || 0) === 0);
-    } else if (filterStock === 'low') {
-      filtered = filtered.filter(p => p.needs_restock);
-    } else if (filterStock === 'over') {
-      filtered = filtered.filter(p => hasOverstock(p));
-    } else if (filterStock === 'normal') {
-      filtered = filtered.filter(
-        p => (p.total_stock || 0) > 0 && !p.needs_restock && !hasOverstock(p)
-      );
-    }
-
-    setFilteredProducts(filtered);
-    setTotalPages(Math.ceil(filtered.length / ITEMS_PER_PAGE));
-    setCurrentPage(1);
-  }, [products, searchTerm, filterCategory, filterStock]);
-
-  const paginatedProducts = filteredProducts.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE
-  );
-
-  // ========================================
   // HANDLERS
   // ========================================
 
   const handleRefresh = useCallback(() => {
-    void loadData();
-  }, [loadData]);
+    void fetchProducts(currentPage);
+  }, [fetchProducts, currentPage]);
 
   const handleClearFilters = useCallback(() => {
     setSearchTerm('');
@@ -909,12 +859,12 @@ export const AdminProductsPage: React.FC = () => {
         min_quantity: min,
         max_quantity: max,
       });
-      await loadData();
+      await fetchProducts(currentPage);
     } catch (error) {
       console.error('Error al actualizar límites de stock:', error);
       alert('Error al guardar los límites.');
     }
-  }, [locationEdits, loadData]);
+  }, [locationEdits, fetchProducts, currentPage]);
 
   const handleUpdateLocation = useCallback(async (locationId: number, minStock: number, maxStock: number) => {
     try {
@@ -924,14 +874,14 @@ export const AdminProductsPage: React.FC = () => {
         max_quantity: maxStock,
       });
       // Recargar los datos para reflejar los cambios
-      await loadData();
+      await fetchProducts(currentPage);
 
       return response;
     } catch (error) {
       console.error('Error al actualizar límites de stock:', error);
       throw error;
     }
-  }, [loadData]);
+  }, [fetchProducts, currentPage]);
 
   const handleOpenCreateModal = useCallback(() => {
     if (isModalTransitioning) return;
@@ -946,12 +896,12 @@ export const AdminProductsPage: React.FC = () => {
 
   const handleProductSaved = useCallback(() => {
     // Inmediatamente recargar datos y limpiar estado
-    void loadData();
+    void fetchProducts(currentPage);
     setShowCreateModal(false);
     setShowEditModal(false);
     setSelectedProduct(null);
     setIsModalTransitioning(false);
-  }, [loadData]);
+  }, [fetchProducts, currentPage]);
 
   const handleCloseCreateModal = useCallback(() => {
     setIsModalTransitioning(true);
@@ -1003,7 +953,7 @@ export const AdminProductsPage: React.FC = () => {
       await productService.deleteProduct(product.bar_code);
             
       // Recargar los datos
-      await loadData();
+      await fetchProducts(currentPage);
       
       alert('Producto eliminado exitosamente');
     } catch (error) {
@@ -1012,7 +962,7 @@ export const AdminProductsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [loadData]);
+  }, [fetchProducts, currentPage]);
 
   const getStockBadge = (product: ProductWithStock) => {
     const overstock = product.stock_by_location?.some(location => location.overstock) ?? false;
@@ -1041,6 +991,8 @@ export const AdminProductsPage: React.FC = () => {
   };
 
   const hasActiveFilters = Boolean(searchTerm || filterCategory || filterStock !== 'all');
+  const showingStart = stats.totalProducts === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const showingEnd = Math.min(currentPage * ITEMS_PER_PAGE, stats.totalProducts);
 
   // ========================================
   // RENDER
@@ -1220,7 +1172,7 @@ export const AdminProductsPage: React.FC = () => {
           <div className="flex items-center justify-center py-12">
             <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
           </div>
-        ) : paginatedProducts.length === 0 ? (
+        ) : products.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <Package className="h-12 w-12 text-gray-300" />
             <h3 className="mt-4 text-lg font-semibold text-gray-900">No se encontraron productos</h3>
@@ -1244,7 +1196,7 @@ export const AdminProductsPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {paginatedProducts.map(product => {
+                  {products.map(product => {
                     const badge = getStockBadge(product);
                     const lastDays = getLastMovementDays(product);
                     return (
@@ -1460,14 +1412,10 @@ export const AdminProductsPage: React.FC = () => {
               <div className="flex items-center justify-between border-t border-gray-200 px-6 py-4">
                 <div className="text-sm text-gray-600">
                   Mostrando{' '}
-                  <span className="font-semibold">
-                    {(currentPage - 1) * ITEMS_PER_PAGE + 1}
-                  </span>{' '}
+                  <span className="font-semibold">{showingStart}</span>{' '}
                   a{' '}
-                  <span className="font-semibold">
-                    {Math.min(currentPage * ITEMS_PER_PAGE, filteredProducts.length)}
-                  </span>{' '}
-                  de <span className="font-semibold">{filteredProducts.length}</span> productos
+                  <span className="font-semibold">{showingEnd}</span>{' '}
+                  de <span className="font-semibold">{stats.totalProducts}</span> productos
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -1559,7 +1507,7 @@ export const AdminProductsPage: React.FC = () => {
         <QuickMovementModal
           isOpen={quickMovementOpen}
           onClose={handleCloseQuickMovement}
-          onSuccess={loadData}
+          onSuccess={() => fetchProducts(currentPage)}
           product={selectedProduct}
           locations={locations}
         />

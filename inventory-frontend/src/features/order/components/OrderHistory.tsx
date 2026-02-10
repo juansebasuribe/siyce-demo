@@ -417,9 +417,9 @@ export const OrderHistory: React.FC<OrderHistoryProps> = ({
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {orders.map((order) => (
+                  {orders.map((order, index) => (
                     <tr 
-                      key={order.id} 
+                      key={order.order_uuid || order.id || `order-${index}`} 
                       className="hover:bg-gray-50 cursor-pointer"
                       onClick={() => handleOrderClick(order)}
                     >

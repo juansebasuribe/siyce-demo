@@ -112,6 +112,10 @@ class InventoryItemList(generics.ListCreateAPIView):
         overstock = self.request.query_params.get('overstock')
         if overstock and overstock.lower() in ['true', '1']:
             queryset = InventoryItemRepository.get_overstocked_items()
+
+        out_of_stock = self.request.query_params.get('out_of_stock')
+        if out_of_stock and out_of_stock.lower() in ['true', '1']:
+            queryset = queryset.filter(quantity__lte=0)
             
         return queryset
     
