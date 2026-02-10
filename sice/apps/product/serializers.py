@@ -136,7 +136,7 @@ class ProductSerializer(serializers.ModelSerializer):
     profit_margin = serializers.SerializerMethodField()
     profit_value = serializers.SerializerMethodField()
     total_stock = serializers.ReadOnlyField()
-    stock_by_location = serializers.ReadOnlyField()
+    stock_by_location = serializers.SerializerMethodField()
     in_stock = serializers.ReadOnlyField()
     needs_restock = serializers.ReadOnlyField()
     
@@ -295,6 +295,10 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_all_images(self, obj):
         return obj.get_images()
     
+    def get_stock_by_location(self, obj):
+        return _serialize_stock_locations(obj)
+
+    
     def to_representation(self, instance):
         """Convertir campos Decimal a float y manejar objetos no serializables"""
         representation = super().to_representation(instance)
@@ -449,11 +453,35 @@ class ProductSerializer(serializers.ModelSerializer):
                 except ProductImage.DoesNotExist:
                     pass
 
+def _serialize_stock_locations(product):
+    inventory_items = product.inventory_items.all() if hasattr(product, 'inventory_items') else []
+    locations = []
+    for item in inventory_items:
+        location = getattr(item, 'location', None)
+        locations.append({
+            'id': item.id,
+            'warehouse_id': location.id if location else None,
+            'warehouse_code': location.code if location else None,
+            'warehouse_name': location.name if location else None,
+            'current_stock': item.quantity,
+            'minimum_stock': item.min_quantity,
+            'maximum_stock': item.max_quantity,
+            'flooor': item.flooor,
+            'aisle': item.aisle,
+            'shelf': item.shelf,
+            'bin': item.bin,
+            'columnn': item.columnn,
+            'update_date': item.update_date,
+            'needs_restock': item.needs_restock,
+            'overstock': item.overstock,
+        })
+    return locations
+
 
 class ProductSimpleSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source='category.name', read_only=True)
     total_stock = serializers.ReadOnlyField()
-    stock_by_location = serializers.ReadOnlyField()
+    stock_by_location = serializers.SerializerMethodField()
     in_stock = serializers.ReadOnlyField()
     needs_restock = serializers.ReadOnlyField()
     all_images = serializers.SerializerMethodField()
@@ -491,6 +519,10 @@ class ProductSimpleSerializer(serializers.ModelSerializer):
     
     def get_all_images(self, obj):
         return obj.get_images()
+    
+    def get_stock_by_location(self, obj):
+        return _serialize_stock_locations(obj)
+
     
     # ✅ NUEVOS MÉTODOS PARA PRECIOS POR ROL - USANDO FUNCIONES EXISTENTES
     def get_current_price(self, obj):

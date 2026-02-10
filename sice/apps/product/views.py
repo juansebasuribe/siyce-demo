@@ -1,4 +1,4 @@
-from django.db.models import Prefetch
+from django.db.models import Exists, F, OuterRef, Prefetch, Sum, ExpressionWrapper, FloatField
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
@@ -11,6 +11,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter
 from rest_framework.filters import SearchFilter
 from rest_framework.throttling import UserRateThrottle
+
+from apps.inventory.models import InventoryItem
 
 from apps.user.permissions import PermissionsByRole
 from apps.product.models import Product
@@ -25,11 +27,14 @@ from apps.provider.models import Provider
 from apps.utils.pagination import CustomPagination
 from apps.warehouse_roles.models import WarehouseAssignment
 
+class AdminProductPagination(CustomPagination):
+    page_size = 25
+    max_page_size = 10000
 
 class ProductListSimple(APIView):
     permission_classes = [PermissionsByRole]
     throttle_classes = [UserRateThrottle]
-    pagination_class = CustomPagination
+    pagination_class = AdminProductPagination
     
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ['category', 'active']
@@ -59,6 +64,53 @@ class ProductListSimple(APIView):
                     queryset=ProductProviderRelationship.objects.select_related('provider'))
         )
         return queryset
+    
+    def _collect_stats(self, queryset):
+        """
+        Calcula métricas de inventario sobre el queryset filtrado.
+        """
+        total_units = queryset.aggregate(total_units=Sum('inventory_items__quantity'))['total_units'] or 0
+
+        inventory_value_expr = ExpressionWrapper(
+            F('inventory_items__quantity') * F('cost_price'),
+            output_field=FloatField()
+        )
+        inventory_value = queryset.aggregate(inventory_value=Sum(inventory_value_expr))['inventory_value'] or 0
+
+        low_stock = queryset.filter(has_low_stock=True).count()
+        total_products = queryset.count()
+
+        return {
+            'total_products': total_products,
+            'total_units': int(total_units),
+            'low_stock': low_stock,
+            'inventory_value': float(inventory_value)
+        }
+
+    def _annotate_stock_flags(self, queryset):
+        inventory_qs = InventoryItem.objects.filter(product=OuterRef('pk'), active=True)
+        return queryset.annotate(
+            has_low_stock=Exists(inventory_qs.filter(quantity__lte=F('min_quantity'))),
+            has_overstock=Exists(inventory_qs.filter(quantity__gt=F('max_quantity'), max_quantity__gt=0)),
+            has_positive_stock=Exists(inventory_qs.filter(quantity__gt=0))
+        )
+
+    def _apply_stock_status_filter(self, queryset):
+        status = self.request.query_params.get('stock_status')
+        if status == 'low':
+            return queryset.filter(has_low_stock=True)
+        if status == 'over':
+            return queryset.filter(has_overstock=True)
+        if status == 'out':
+            return queryset.filter(has_positive_stock=False)
+        if status == 'normal':
+            return queryset.filter(
+                has_positive_stock=True,
+                has_low_stock=False,
+                has_overstock=False
+            )
+        return queryset
+
 
     def filter_queryset(self, queryset):
         for backend in self.filter_backends:
@@ -72,6 +124,11 @@ class ProductListSimple(APIView):
         queryset = self.get_queryset()
         queryset = self.filter_queryset(queryset)
         
+        queryset = self._annotate_stock_flags(queryset)
+        queryset = self._apply_stock_status_filter(queryset)
+        stats = self._collect_stats(queryset)
+
+        
         # Paginar los resultados
         paginator = self.pagination_class()
         page = paginator.paginate_queryset(queryset, request)
@@ -79,11 +136,15 @@ class ProductListSimple(APIView):
         if page is not None:
             serializer_class = self.get_serializer_class()
             serializer = serializer_class(page, many=True, context={'request': request})
-            return paginator.get_paginated_response(serializer.data)
+            response = paginator.get_paginated_response(serializer.data)
+            response.data['stats'] = stats
+            return response
         
         serializer_class = self.get_serializer_class()
         serializer = serializer_class(queryset, many=True, context={'request': request})
-        return Response(serializer.data)
+        response = Response(serializer.data)
+        response.data['stats'] = stats
+        return response
 
     def post(self, request):
         """

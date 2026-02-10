@@ -13,6 +13,7 @@ import type {
   ProductFilters,
   ProductSearchParams,
   ProductListResponse,
+  ProductListStats,
   ProductProviderRelationship,
   ProductProviderCreate
 } from '../../../shared/types/product.types';
@@ -36,12 +37,21 @@ interface ProductSearchResponse {
   count: number;
   next: string | null;
   previous: string | null;
+  total_pages: number;
+  current_page: number;
+  links: {
+    next: string | null;
+    previous: string | null;
+  };
+  stats?: ProductListStats;
   results: Product[] | ProductSimple[];
 }
 
 // ========================================
 // UTILIDADES DE FILTROS
 // ========================================
+
+const VALID_STOCK_STATUSES = new Set(['low', 'over', 'out', 'normal']);
 
 class FilterHelper {
   /**
@@ -83,6 +93,9 @@ class FilterHelper {
       params.append('active', filters.active.toString());
     }
 
+    if (filters.stock_status && VALID_STOCK_STATUSES.has(filters.stock_status)) {
+      params.append('stock_status', filters.stock_status);
+    }
     return params;
   }
 
@@ -157,6 +170,10 @@ class FilterHelper {
       sanitized.active = filters.active;
     }
 
+    if (filters.stock_status && VALID_STOCK_STATUSES.has(filters.stock_status)) {
+      sanitized.stock_status = filters.stock_status;
+    }
+
     return sanitized;
   }
 }
@@ -197,7 +214,7 @@ class DataTransformer {
     formData.append('name', data.name);
     formData.append('bar_code', data.bar_code);
     formData.append('retail_price', data.retail_price.toString());
-    if (data.wholesale_price !== undefined) {
+    if (data.wholesale_price !== undefined && !isNaN(data.wholesale_price) && data.wholesale_price > 0) {
       formData.append('wholesale_price', data.wholesale_price.toString());
     }
     formData.append('cost_price', data.cost_price.toString());

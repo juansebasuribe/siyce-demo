@@ -70,6 +70,8 @@ const CartPage: React.FC = () => {
     []
   );
 
+
+  // Memoizar solo con dependencias necesarias
   const loadCart = useCallback(async () => {
     try {
       setLoading(true);
@@ -81,61 +83,64 @@ const CartPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, []); // No depende de user ni userRole
 
   const loadAssignments = useCallback(async () => {
     try {
       setAssignmentsLoading(true);
       const data = await warehouseService.getMyWarehouseAssignments();
       setAssignments(data);
-    if (data.length === 1) {
-      setSelectedLocation(data[0].warehouse ?? data[0].id);
-    }
-
-    setLocationCandidates(data);
-
-    if (!data.length && userRole === 'seller_tt') {
-      try {
-        const locations = await warehouseService.getLocations();
-        const fallbackAssignments = locations.map((location) => ({
-          id: location.id,
-          user: user?.id ?? 0,
-          user_username: user?.username ?? '',
-          user_email: user?.email ?? '',
-          warehouse: location.id,
-          warehouse_details: location,
-          role: 0,
-          role_details: undefined as any,
-          assigned_date: new Date().toISOString(),
-          assigned_by: null,
-          assigned_by_username: '',
-          is_active: true,
-        }));
-        setLocationCandidates(fallbackAssignments);
-        if (fallbackAssignments.length === 1) {
-          setSelectedLocation(fallbackAssignments[0].warehouse ?? fallbackAssignments[0].id);
-        }
-      } catch (error) {
-        console.warn('No se pudieron cargar las ubicaciones alternativas:', error);
+      if (data.length === 1) {
+        setSelectedLocation(data[0].warehouse ?? data[0].id);
       }
-    }
+
+      setLocationCandidates(data);
+
+      if (!data.length && userRole === 'seller_tt') {
+        try {
+          const locations = await warehouseService.getLocations();
+          const fallbackAssignments = locations.map((location) => ({
+            id: location.id,
+            user: user?.id ?? 0,
+            user_username: user?.username ?? '',
+            user_email: user?.email ?? '',
+            warehouse: location.id,
+            warehouse_details: location,
+            role: 0,
+            role_details: undefined as any,
+            assigned_date: new Date().toISOString(),
+            assigned_by: null,
+            assigned_by_username: '',
+            is_active: true,
+          }));
+          setLocationCandidates(fallbackAssignments);
+          if (fallbackAssignments.length === 1) {
+            setSelectedLocation(fallbackAssignments[0].warehouse ?? fallbackAssignments[0].id);
+          }
+        } catch (error) {
+          console.warn('No se pudieron cargar las ubicaciones alternativas:', error);
+        }
+      }
     } catch (error) {
       console.error('Error al cargar asignaciones:', error);
       setAssignments([]);
     } finally {
       setAssignmentsLoading(false);
     }
-  }, []);
+  }, [userRole, user]); // Solo depende de userRole y user si se usan dentro
 
+
+  // Solo ejecutar una vez al montar el componente
   useEffect(() => {
     void loadCart();
     void loadAssignments();
-  }, [loadCart, loadAssignments]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!hasItems) {
-      setQuantityInputs({});
-      setDiscountInputs({});
+      setQuantityInputs((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+      setDiscountInputs((prev) => (Object.keys(prev).length === 0 ? prev : {}));
       return;
     }
 
@@ -148,8 +153,12 @@ const CartPage: React.FC = () => {
       nextDiscount[key] = String(item.additional_discount_percent ?? 0);
     });
 
-    setQuantityInputs(nextQty);
-    setDiscountInputs(nextDiscount);
+    setQuantityInputs((prev) => (
+      JSON.stringify(prev) === JSON.stringify(nextQty) ? prev : nextQty
+    ));
+    setDiscountInputs((prev) => (
+      JSON.stringify(prev) === JSON.stringify(nextDiscount) ? prev : nextDiscount
+    ));
   }, [hasItems, items]);
 
   const handleRemoveItem = async (barCode: string) => {
@@ -198,28 +207,7 @@ const CartPage: React.FC = () => {
     void handleUpdateQuantity(key, parsed);
   };
 
-  const handleDiscountChange = async (key: string, quantity: number, rawValue: string) => {
-    if (!sellerCanDiscount) return;
-    const capped = Math.max(0, Math.min(20, Math.round(Number(rawValue) || 0)));
-    setDiscountInputs((prev) => ({ ...prev, [key]: String(capped) }));
-    try {
-      await cartService.updateCartItem(key, {
-        quantity,
-        additional_discount_percent: capped,
-      });
-      await loadCart();
-    } catch (error) {
-      console.error('Error al aplicar descuento:', error);
-      alert('No se pudo actualizar el descuento');
-      const fallback = items.find(
-        (item) => (item.product_bar_code || item.product_code || String(item.id)) === key
-      );
-      setDiscountInputs((prev) => ({
-        ...prev,
-        [key]: String(fallback?.additional_discount_percent ?? 0),
-      }));
-    }
-  };
+
 
   const handleCreateOrder = async () => {
     if (!cart?.cart_uuid) {
@@ -359,11 +347,7 @@ const CartPage: React.FC = () => {
                     const quantity = toNumber(item.quantity);
                     const baseUnitPrice = toNumber(item.base_unit_price ?? item.unit_price);
                     const unitPrice = getDisplayUnitPrice(item);
-                    const discountAmount = toNumber(
-                      item.line_discount ?? toNumber(item.additional_discount_amount) * quantity
-                    );
                     const lineTotal = toNumber(item.line_total ?? item.total_price ?? unitPrice * quantity);
-                    const discountPercent = discountInputs[key] ?? String(item.additional_discount_percent ?? 0);
 
                     return (
                       <article
@@ -434,37 +418,6 @@ const CartPage: React.FC = () => {
                                
                               </div>
                             </div>
-
-                            {isExecutive && (
-                                <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
-                                  <span className="font-medium text-gray-600">💰 Desc. adicional:</span>
-                                  <input
-                                    type="number"
-                                    min="0"
-                                    max="20"
-                                    step="1"
-                                    value={discountPercent}
-                                    onChange={(e) => {
-                                      const val = Math.max(0, Math.min(20, parseInt(e.target.value || '0', 10)));
-                                      setDiscountInputs((prev) => ({ ...prev, [key]: String(val) }));
-                                    }}
-                                    onBlur={(e) => handleDiscountChange(key, quantity, e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') {
-                                        e.preventDefault();
-                                        void handleDiscountChange(key, quantity, (e.target as HTMLInputElement).value);
-                                      }
-                                    }}
-                                    className="w-20 px-2 py-1 border border-gray-300 rounded text-sm text-center focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                                  />
-                                  <span className="text-gray-500">%</span>
-                                  {discountAmount > 0 && (
-                                    <span className="text-xs text-green-600 font-semibold">
-                                      −{formatCurrency(discountAmount, currencyCode)}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
                           </div>
 
                           <div className="text-right">
