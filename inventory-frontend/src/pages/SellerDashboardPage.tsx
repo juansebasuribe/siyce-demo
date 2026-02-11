@@ -2,18 +2,17 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
-  ShoppingCart, 
-  Package, 
   AlertCircle,
-  FileText,
-  ShoppingBag,
-  LogOut
 } from 'lucide-react';
 import { useAuth } from '../shared/stores';
 import warehouseService, { type WarehouseAssignment } from '../shared/services/warehouseService';
 import { cartService } from '../features/products/services/cartService';
+import { categoryService } from '../features/products/services/categoryService';
 import type { Product, ProductSimple } from '../shared/types/product.types';
 import ProductDetailsModal from '../features/products/components/ProductDetailsModal';
+import { DraggableCartButton } from '../features/cart/components/DraggableCartButton';
+import SellerHeader, { type StockFilter } from '../shared/components/SellerHeader';
+import type { SellerHeaderMenuItem } from '../shared/components/SellerHeader';
 
 // Lazy load components
 const OrderHistory = lazy(() => import('../features/order/components/OrderHistory'));
@@ -39,13 +38,36 @@ const SellerDashboardPage: React.FC = () => {
   const [cartItemCount, setCartItemCount] = useState(0);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-
+  const [headerSearch, setHeaderSearch] = useState('');
+  const [headerCategory, setHeaderCategory] = useState<number | ''>('');
+  const [headerStock, setHeaderStock] = useState<StockFilter>('all');
+  const [headerFilterToken, setHeaderFilterToken] = useState(0);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
   // ========================
   // EFFECTS
   // ========================
   useEffect(() => {
     loadWarehouseAssignments();
     loadCartCount();
+  }, []);
+
+  useEffect(() => {
+    let canceled = false;
+
+    (async () => {
+      try {
+        const categoryResponse = await categoryService.getCategories();
+        if (!canceled) {
+          setCategories(categoryResponse.results.map(({ id, name }) => ({ id, name })));
+        }
+      } catch (error) {
+        console.error('Error al cargar categorías:', error);
+      }
+    })();
+
+    return () => {
+      canceled = true;
+    };
   }, []);
 
   // Recargar contador cuando vuelve a la página
@@ -87,48 +109,80 @@ const SellerDashboardPage: React.FC = () => {
     navigate('/auth/login', { replace: true });
   };
 
+  const handleGoToCart = () => {
+    navigate('/seller/cart');
+  };
+
   const handleViewProduct = (product: Product | ProductSimple) => {
     setSelectedProduct(product as Product);
     setIsDetailsOpen(true);
   };
+
+  const handleHeaderSearchSubmit = () => {
+    setHeaderFilterToken((prev) => prev + 1);
+  };
+
+  const handleHeaderCategoryChange = (value: number | '') => {
+    setHeaderCategory(value);
+    setHeaderFilterToken((prev) => prev + 1);
+  };
+
+  const handleHeaderStockChange = (value: StockFilter) => {
+    setHeaderStock(value);
+    setHeaderFilterToken((prev) => prev + 1);
+  };
+
+  const headerMenuItems: SellerHeaderMenuItem[] = [
+    {
+      id: 'products',
+      label: 'Productos',
+      onClick: () => setActiveSection('products'),
+    },
+    {
+      id: 'orders',
+      label: 'Órdenes',
+      onClick: () => setActiveSection('orders'),
+    },
+    {
+      id: 'cart',
+      label: 'Carrito',
+      onClick: handleGoToCart,
+    },
+    {
+      id: 'logout',
+      label: 'Salir',
+      onClick: handleLogout,
+    },
+  ];
 
   // ========================
   // RENDER SECTIONS
   // ========================
   const renderProducts = () => (
     <div className="space-y-6">
-      {/* Banner informativo de precios */}
-      <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-lg">
-        <div className="flex items-center space-x-3">
-          <div className="flex-shrink-0">
-            <ShoppingBag className="w-6 h-6 text-blue-600" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-blue-900">
-              Productos Tita comercializadora
-            </h3>
-            <p className="text-sm text-blue-700 mt-1">
-              Busca tus productos y genera la orden de compra
-            </p>
-          </div>
-        </div>
-      </div>
 
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-3xl font-bold text-gray-900">Catálogo de Productos</h2>
-          <p className="text-gray-600 mt-1">
-            Explora y agrega productos al carrito
-          </p>
         </div>
       </div>
       
       <Suspense fallback={<div className="text-center py-12">Cargando productos...</div>}>
-        <ProductList
-          onAddToCart={loadCartCount}
-          onViewProduct={handleViewProduct}
-          useAssignedWarehouse
-          showFilters={true}
+          <ProductList
+            onAddToCart={loadCartCount}
+            onViewProduct={handleViewProduct}
+            useAssignedWarehouse
+            showFilters={true}
+            filterOverrides={{
+              search: headerSearch || undefined,
+              category: headerCategory ? String(headerCategory) : undefined,
+              ...(headerStock === 'low'
+                ? { needs_restock: true }
+                : headerStock === 'out'
+                ? { in_stock: false }
+                : {}),
+            }}
+          filterOverridesToken={headerFilterToken}
         />
       </Suspense>
     </div>
@@ -189,63 +243,20 @@ const SellerDashboardPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-blue-50">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                <Package className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900">TITA Inventory</h1>
-                <p className="text-sm text-gray-600">Panel de Vendedor</p>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:space-x-6">
-              {/* Navigation Tabs */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setActiveSection('products')}
-                  className={`px-4 py-2 rounded-lg transition-colors flex items-center space-x-2 ${
-                    activeSection === 'products'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  <ShoppingBag className="w-4 h-4" />
-                  <span>Productos</span>
-                </button>
-                <button
-                  onClick={() => setActiveSection('orders')}
-                  className={`px-4 py-2 rounded-lg transition-colors flex items-center space-x-2 ${
-                    activeSection === 'orders'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-600 hover:bg-gray-100'
-                  }`}
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>Mis Órdenes</span>
-                </button>
-              </div>
-
-              <div className="text-left sm:text-right">
-                <p className="text-sm font-medium text-gray-900">{user?.username}</p>
-                <p className="text-xs text-gray-600">Vendedor</p>
-              </div>
-              <button
-                onClick={handleLogout}
-                className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors flex items-center space-x-2 w-fit"
-                title="Cerrar sesion"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>Salir</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <SellerHeader
+        username={user?.username}
+        menuItems={headerMenuItems}
+        activeId={activeSection}
+        showSearch
+        searchValue={headerSearch}
+        onSearchChange={setHeaderSearch}
+        onSearchSubmit={handleHeaderSearchSubmit}
+        categoryOptions={categories}
+        selectedCategory={headerCategory}
+        onCategoryChange={handleHeaderCategoryChange}
+        stockFilter={headerStock}
+        onStockChange={handleHeaderStockChange}
+      />
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -260,17 +271,10 @@ const SellerDashboardPage: React.FC = () => {
       />
 
       {/* Botón flotante del carrito */}
-      <button
+      <DraggableCartButton
+        count={cartItemCount}
         onClick={() => navigate('/seller/cart')}
-        className="fixed bottom-8 right-8 w-16 h-16 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-full shadow-2xl hover:shadow-3xl hover:scale-110 transition-all duration-300 flex items-center justify-center z-50 group"
-      >
-        <ShoppingCart className="w-7 h-7 group-hover:scale-110 transition-transform" />
-        {cartItemCount > 0 && (
-          <span className="absolute -top-2 -right-2 bg-red-500 text-white text-sm font-bold rounded-full w-8 h-8 flex items-center justify-center animate-pulse shadow-lg">
-            {cartItemCount}
-          </span>
-        )}
-      </button>
+      />
     </div>
   );
 };
