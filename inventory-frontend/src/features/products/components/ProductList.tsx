@@ -6,6 +6,7 @@ import BarcodeScanner from './BarcodeScanner';
 import React, { useState, useEffect } from 'react';
 import { productService } from '../services/productService';
 import { cartService } from '../services/cartService';
+import { categoryService } from '../services/categoryService';
 import { ProductCard } from './ProductCard';
 import type { 
   Product, 
@@ -24,6 +25,8 @@ interface ProductListProps {
   refreshToken?: number;
   useAssignedWarehouse?: boolean;
   warehouseId?: number | null;
+  filterOverrides?: Partial<LocalFilters>;
+  filterOverridesToken?: number;
 }
 
 // Filtros locales más simples para el componente
@@ -48,6 +51,8 @@ const ProductList: React.FC<ProductListProps> = ({
   refreshToken,
   useAssignedWarehouse = false,
   warehouseId = null,
+  filterOverrides,
+  filterOverridesToken,
 }) => {
   // Estados
   const [products, setProducts] = useState<(Product | ProductSimple)[]>([]);
@@ -70,6 +75,7 @@ const ProductList: React.FC<ProductListProps> = ({
   });
   const [searchInput, setSearchInput] = useState(initialFilters.search || '');
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
 
   // Cargar productos
   const loadProducts = async (page: number = 1, currentFilters = filters) => {
@@ -117,6 +123,18 @@ const ProductList: React.FC<ProductListProps> = ({
   }, []);
 
   useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const cats = await categoryService.getCategories();
+        setCategories(cats.results.map(({ id, name }) => ({ id, name })));
+      } catch (error) {
+        console.error('Error al cargar categorías:', error);
+      }
+    };
+    void loadCategories();
+  }, []);
+
+  useEffect(() => {
     if (!useAssignedWarehouse && warehouseId === null) return;
     loadProducts(1, filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,6 +151,21 @@ const ProductList: React.FC<ProductListProps> = ({
     loadProducts(pagination.currentPage || 1, filters);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshToken]);
+
+  useEffect(() => {
+    if (filterOverridesToken === undefined) return;
+    const overrideValues = filterOverrides ?? {};
+    setFilters((current) => {
+      const mergedFilters: LocalFilters = {
+        ...current,
+        ...overrideValues
+      };
+      setSearchInput(mergedFilters.search || '');
+      loadProducts(1, mergedFilters);
+      return mergedFilters;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterOverridesToken, filterOverrides]);
 
   // Manejar búsqueda
   const handleSearch = (e?: React.FormEvent) => {
@@ -305,69 +338,25 @@ const ProductList: React.FC<ProductListProps> = ({
 
           {/* Filtros adicionales */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Estado
-              </label>
-              <select
-                value={filters.active === undefined ? '' : filters.active.toString()}
-                onChange={(e) => 
-                  handleFilterChange('active', e.target.value === '' ? undefined : e.target.value === 'true')
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Todos</option>
-                <option value="true">Activos</option>
-                <option value="false">Inactivos</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Stock
-              </label>
-              <select
-                value={filters.in_stock === undefined ? '' : filters.in_stock.toString()}
-                onChange={(e) => 
-                  handleFilterChange('in_stock', e.target.value === '' ? undefined : e.target.value === 'true')
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Todos</option>
-                <option value="true">Con stock</option>
-                <option value="false">Sin stock</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Precio mínimo
-              </label>
-              <input
-                type="number"
-                value={filters.min_price || ''}
-                onChange={(e) => 
-                  handleFilterChange('min_price', e.target.value ? Number(e.target.value) : undefined)
-                }
-                placeholder="0"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Precio máximo
-              </label>
-              <input
-                type="number"
-                value={filters.max_price || ''}
-                onChange={(e) => 
-                  handleFilterChange('max_price', e.target.value ? Number(e.target.value) : undefined)
-                }
-                placeholder="100000"
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
+          </div>
+          <div className="mt-6">
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Categoría
+            </label>
+            <select
+              value={filters.category || ''}
+              onChange={(e) =>
+                handleFilterChange('category', e.target.value === '' ? undefined : e.target.value)
+              }
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Todas las categorías</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           {/* Acciones de filtros */}

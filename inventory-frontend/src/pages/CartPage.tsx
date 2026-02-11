@@ -12,6 +12,8 @@ import { cartService } from '../features/products/services/cartService';
 import warehouseService, {
   type WarehouseAssignment,
 } from '../shared/services/warehouseService';
+import SellerHeader from '../shared/components/SellerHeader';
+import type { SellerHeaderMenuItem } from '../shared/components/SellerHeader';
 
 
 type Cart = Awaited<ReturnType<typeof cartService.getCart>>;
@@ -37,7 +39,7 @@ const formatCurrency = (value: number | string, currency = 'COP') => {
 
 const CartPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const userRole = (
     user?.profile?.role ||
     (user as any)?.role ||
@@ -257,7 +259,33 @@ const CartPage: React.FC = () => {
     }, 0);
   }, [cart?.total_amount, items, getDisplayUnitPrice]);
 
-  const getItemCount = () => cart?.total_items ?? items.length;
+  const handleLogout = () => {
+    logout();
+    navigate('/auth/login', { replace: true });
+  };
+
+  const headerMenuItems: SellerHeaderMenuItem[] = [
+    {
+      id: 'products',
+      label: 'Productos',
+      onClick: () => navigate('/seller'),
+    },
+    {
+      id: 'orders',
+      label: 'Órdenes',
+      onClick: () => navigate('/seller'),
+    },
+    {
+      id: 'cart',
+      label: 'Carrito',
+      onClick: () => navigate('/seller/cart'),
+    },
+    {
+      id: 'logout',
+      label: 'Salir',
+      onClick: handleLogout,
+    },
+  ];
 
   if (loading) {
     return (
@@ -272,34 +300,7 @@ const CartPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => navigate('/seller')}
-              className="text-gray-600 hover:text-gray-900 text-2xl"
-              aria-label="Volver"
-            >
-              ←
-            </button>
-            <div>
-              <p className="text-sm text-gray-500 uppercase tracking-wide">Mi carrito</p>
-              <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-                Productos seleccionados
-                <span className="text-lg bg-blue-600 text-white px-3 py-1 rounded-full">
-                  {getItemCount()} items
-                </span>
-              </h1>
-            </div>
-          </div>
-          <button
-            onClick={() => navigate('/seller')}
-            className="hidden sm:inline-flex text-sm font-medium text-blue-600 hover:text-blue-800"
-          >
-            Seguir comprando →
-          </button>
-        </div>
-      </header>
+      <SellerHeader username={user?.username} menuItems={headerMenuItems} activeId="cart" />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {!hasItems ? (
