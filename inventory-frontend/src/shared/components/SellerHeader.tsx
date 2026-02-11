@@ -54,7 +54,7 @@ const SellerHeader: React.FC<SellerHeaderProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-white shadow-sm border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
               <Package className="w-6 h-6 text-white" />
@@ -91,7 +91,7 @@ const SellerHeader: React.FC<SellerHeaderProps> = ({
               aria-expanded={menuOpen}
             >
               <Menu className="h-5 w-5 text-gray-700" />
-              <span className="text-sm font-medium text-gray-700">Menú</span>
+              
             </button>
 
             {menuOpen && (
