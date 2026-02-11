@@ -15,7 +15,7 @@ export const DraggableCartButton: React.FC<{
   onClick: () => void;
 }> = ({ count, onClick }) => {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
-  const [position, setPosition] = useState<Position>({ bottom: 10, right: 10 });
+  const [position, setPosition] = useState<Position>({ bottom: 10, right: 20 });
   const dragState = useRef({
     active: false,
     offsetX: 0,
