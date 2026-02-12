@@ -26,6 +26,7 @@ const SellerTaTDashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [] = useState<string | null>(null);
   const [headerSearch, setHeaderSearch] = useState('');
   const [headerCategory, setHeaderCategory] = useState<number | ''>('');
   const [headerStock] = useState<StockFilter>('all');
@@ -148,6 +149,7 @@ const SellerTaTDashboardPage: React.FC = () => {
         </div>
       </div>
       
+      
       {/* Product List */}
       <Suspense fallback={
         <div className="text-center py-12">
@@ -159,7 +161,7 @@ const SellerTaTDashboardPage: React.FC = () => {
           onAddToCart={handleAddToCart}
           onViewProduct={handleViewProduct}
           showFilters={true}
-          pageSize={12}
+          pageSize={25}
           useAssignedWarehouse
           warehouseId={selectedWarehouse}
           filterOverrides={{
@@ -228,16 +230,17 @@ const SellerTaTDashboardPage: React.FC = () => {
         {activeSection === 'orders' && renderOrders()}
       </main>
 
-      <ProductDetailsModal
-        isOpen={isDetailsOpen}
-        product={selectedProduct}
-        onClose={() => setIsDetailsOpen(false)}
-      />
-
       {/* Botón flotante del carrito */}
       <DraggableCartButton
         count={cartItemCount}
         onClick={handleGoToCart}
+      />
+
+      <ProductDetailsModal
+        isOpen={isDetailsOpen}
+        product={selectedProduct}
+        onClose={() => setIsDetailsOpen(false)}
+        showWholesale={false}
       />
     </div>
   );

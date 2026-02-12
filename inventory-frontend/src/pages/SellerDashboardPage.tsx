@@ -167,12 +167,13 @@ const SellerDashboardPage: React.FC = () => {
         </div>
       </div>
       
-      <Suspense fallback={<div className="text-center py-12">Cargando productos...</div>}>
+    <Suspense fallback={<div className="text-center py-12">Cargando productos...</div>}>
           <ProductList
             onAddToCart={loadCartCount}
             onViewProduct={handleViewProduct}
             useAssignedWarehouse
             showFilters={true}
+            pageSize={25}
             filterOverrides={{
               search: headerSearch || undefined,
               category: headerCategory ? String(headerCategory) : undefined,

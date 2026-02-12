@@ -195,6 +195,8 @@ CSRF_TRUSTED_ORIGINS = [
     "http://localhost:5173"
 ]
 
+CORS_ALLOW_CREDENTIALS = True
+
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
