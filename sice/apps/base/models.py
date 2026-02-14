@@ -1,4 +1,5 @@
 from uuid import uuid4
+from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db.models import Sum, F
 from django.db import models
@@ -6,6 +7,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.contrib.auth import get_user_model
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import EmailValidator
 
 from datetime import datetime
 
@@ -621,4 +623,117 @@ class OrderHistoryBase(BaseModel, AuditModel):
     
     class Meta:
         abstract = True
+        
+
+class ClientBase(BaseModel, AuditModel):
+    """
+    Clase abstracta base para clientes.
+    Contiene campos y comportamientos comunes a todos los tipos de cliente.
+    """
+
+    # Información de contacto principal
+    email = models.EmailField(
+        unique=True,
+        verbose_name=_("Correo electrónico"),
+        help_text=_("Correo electrónico principal del cliente"),
+        validators=[EmailValidator(_("Ingrese un correo válido."))]
+    )
+
+    phone = models.CharField(
+        max_length=10,
+        verbose_name=_("Teléfono"),
+        help_text=_("Número de teléfono principal (formato internacional)"),
+    )
+
+    # Tipo de cliente (polimórfico, para facilitar consultas)
+    client_type = models.CharField(
+        max_length=20,
+        choices=(
+            ('individual', _('Persona Natural')),
+            ('company', _('Empresa')),
+        ),
+        verbose_name=_("Tipo de cliente"),
+        help_text=_("Indica si es persona natural o empresa")
+    )
+
+    # Estado
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name=_("Activo"),
+        help_text=_("Indica si el cliente está activo en el sistema")
+    )
+
+    # Línea de crédito
+    credit_limit = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        verbose_name=_("Límite de crédito"),
+        help_text=_("Máximo saldo pendiente permitido (0 = no aplica crédito)")
+    )
+
+    payment_terms = models.PositiveIntegerField(
+        default=0,
+        verbose_name=_("Días de crédito"),
+        help_text=_("Plazo en días para pago (0 = pago de contado)")
+    )
+
+    class Meta:
+        abstract = True
+        indexes = [
+            models.Index(fields=['email']),
+            models.Index(fields=['phone']),
+            models.Index(fields=['client_type', 'is_active']),
+        ]
+        verbose_name = _("Cliente base")
+        verbose_name_plural = _("Clientes base")
+
+    def __str__(self):
+        return self.get_full_name() or self.email
+
+    @property
+    def get_full_name(self):
+        """
+        Método abstracto que debe ser implementado por las subclases.
+        Retorna el nombre completo o razón social.
+        """
+        raise NotImplementedError(_("Las subclases deben implementar get_full_name()"))
+
+    @property
+    def has_credit(self):
+        """Verifica si el cliente tiene línea de crédito habilitada."""
+        return self.credit_limit > 0
+
+    @property
+    def total_debt(self):
+        """
+        Calcula la deuda total pendiente (pedidos no pagados).
+        Por ahora, como la relación con Order no está correctamente definida,
+        retornamos 0. Cuando se implemente la relación directa (Order.client),
+        se actualizará esta propiedad.
+        """
+        return 0
+
+    @property
+    def available_credit(self):
+        
+        """Crédito disponible = límite - deuda."""
+        return self.credit_limit - self.total_debt
+    
+    def can_make_order(self, order_amount):
+        """
+        Verifica si el cliente puede realizar un pedido por cierto monto.
+        Retorna (bool, mensaje).
+        """
+        if not self.is_active:
+            return False, _("Cliente inactivo")
+
+        if self.credit_limit == 0:
+            return True, _("Cliente de contado")
+
+        if self.available_credit >= order_amount:
+            return True, _("Crédito suficiente")
+        else:
+            return False, _("Crédito insuficiente. Disponible: {}").format(self.available_credit)
+        
         

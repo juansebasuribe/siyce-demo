@@ -56,6 +56,7 @@ SIYCE_APPS = [
     'apps.warehouse_roles',
     'apps.cart',
     'apps.order',
+    'apps.client',
 ]
 
 THIRD_PARTY_APPS = [
