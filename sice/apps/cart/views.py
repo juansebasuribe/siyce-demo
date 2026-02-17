@@ -873,6 +873,9 @@ class CartCloseAndCreateOrderView(APIView):
         if serializer.is_valid():
             shipping_address = serializer.validated_data['shipping_address']
             location_id = serializer.validated_data['location_id']
+            client = serializer.validated_data['client_identifier']
+            payment_type = serializer.validated_data.get('payment_type', 'cash')
+            notes = serializer.validated_data.get('notes', '')
             
             #print(f"🎯 Dirección de envío válida: {shipping_address}")
             #print(f"🎯 Location ID válido: {location_id}")
@@ -910,7 +913,10 @@ class CartCloseAndCreateOrderView(APIView):
                     cart=active_cart,
                     shipping_address=shipping_address,
                     user=request.user,
-                    location_id=location_id
+                    location_id=location_id,
+                    client=client,
+                    payment_type=payment_type,
+                    notes=notes
                 )
                 #print("🎯 close_cart_and_create_order completado exitosamente")
                 

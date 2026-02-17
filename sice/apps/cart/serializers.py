@@ -1,11 +1,12 @@
 from rest_framework import serializers
 
-
+from apps.order.models import Order
 from apps.cart.models import Cart
 from apps.cart.models import CartItem
 from apps.cart.utils import calculate_price_by_role
 from apps.product.serializers import ProductSimpleSerializer
 from apps.user.serializers import CustomUserSerializer
+from apps.order.types import OrderPayment
 
 class CartItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source='product.name', read_only=True)
@@ -74,7 +75,6 @@ class CartItemSerializer(serializers.ModelSerializer):
         request = self.context.get('request')
         user = request.user if request else None
         return calculate_price_by_role(obj.product, user)
-
 
 class CartItemCreateSerializer(serializers.ModelSerializer):
     """Serializer específico para crear items del carrito"""
@@ -220,6 +220,19 @@ class CartCloseCreateOrderSerializer(serializers.Serializer):
         help_text="ID de la ubicación/warehouse desde donde se crea la orden"
     )
     
+    client_identifier = serializers.CharField(
+        required=True, 
+        help_text="ID o NIT del cliente"
+    )
+    
+    payment_type = serializers.ChoiceField(
+        choices=OrderPayment.choices,
+        default='cash',
+        required=False
+    )
+    
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    
     def validate_location_id(self, value):
         """
         Validar que el location_id existe y está activo
@@ -230,6 +243,19 @@ class CartCloseCreateOrderSerializer(serializers.Serializer):
             return value
         except Location.DoesNotExist:
             raise serializers.ValidationError("La ubicación especificada no existe o no está activa")
+        
+    def validate_client_identifier(self, value):
+        from apps.client.models import Client
+        try:
+            if value.isdigit():
+                client = Client.objects.get(pk=int(value))
+            else:
+                client = Client.objects.get(tax_id=value)
+            if not client.is_active:
+                raise serializers.ValidationError("El cliente está inactivo")
+            return client  # Devuelve el objeto cliente directamente
+        except Client.DoesNotExist:
+            raise serializers.ValidationError("Cliente no encontrado")
 
 class CartDetailSerializer(serializers.ModelSerializer):
 

@@ -10,3 +10,9 @@ class OrderStatus(TextChoices):
     DELIVERED = 'DELIVERED', _('Entregada')
     CANCELLED = 'CANCELLED', _('Cancelada')
     REFUNDED = 'REFUNDED', _('Reembolsada')
+    
+class OrderPayment(TextChoices):
+    """Tipos de pago para la orden"""
+
+    CASH = 'cash', _('Contado'),
+    CREDIT = 'credit', _('Crédito'),

@@ -82,10 +82,11 @@ class CartService:
         return count
     
     @transaction.atomic
-    def close_cart_and_create_order(self, cart, shipping_address, user, location_id):
+    def close_cart_and_create_order(self, cart, shipping_address, user, location_id, client, payment_type, notes):
         """
         Cierra el carrito y crea una orden - VERSIÓN CON IMPORTACIÓN CORREGIDA
         """
+        
         #print("🛠️ close_cart_and_create_order")
         #print(f"🛠️ Carrito a cerrar: {cart.cart_uuid}")
         
@@ -98,27 +99,29 @@ class CartService:
         
         # Validar stock
         self.validate_cart_stock(cart, location_id)
-        
+        from apps.cart.models import Cart
         # Obtener location
         from apps.warehouse.models import Location
         location = Location.objects.get(id=location_id)
         
         # ✅ CORREGIR LA IMPORTACIÓN - USAR LA RUTA CORRECTA
         from apps.order.services.services import OrderService  # ✅ Ruta corregida
-
-        
-        # Cerrar carrito
-        cart.is_active = False
-        cart.closed_at = timezone.now()
-        cart.save()
         
         # Crear orden
         order_service = OrderService()
         order = order_service.create_order(
             cart=cart,
             seller=user,
-            shipping_address=shipping_address
+            shipping_address=shipping_address,
+            client=client,
+            payment_type=payment_type,
+            notes=notes  # Asegúrate de que OrderService.create_order acepte notes
         )
+        
+        # Cerrar carrito
+        cart.is_active = False
+        cart.closed_at = timezone.now()
+        cart.save()
         
         # Crear nuevo carrito
         new_cart = Cart.objects.create(user=user, is_active=True)

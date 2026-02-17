@@ -706,13 +706,18 @@ class ClientBase(BaseModel, AuditModel):
 
     @property
     def total_debt(self):
-        """
-        Calcula la deuda total pendiente (pedidos no pagados).
-        Por ahora, como la relación con Order no está correctamente definida,
-        retornamos 0. Cuando se implemente la relación directa (Order.client),
-        se actualizará esta propiedad.
-        """
-        return 0
+        try:
+            Order = apps.get_model('order', 'Order')
+            if Order is None:
+                return 0
+        except LookupError:
+            return 0
+        total = Order.objects.filter(
+            client=self,
+            payment_type='credit',
+            is_paid=False
+        ).aggregate(total=Sum('total_amount'))['total']
+        return total or 0
 
     @property
     def available_credit(self):
