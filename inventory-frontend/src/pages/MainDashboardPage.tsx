@@ -31,6 +31,10 @@ const formatCurrency = (value: number) =>
     minimumFractionDigits: 0,
   }).format(Number.isFinite(value) ? value : 0);
 
+const formatNumber = (value: number): string =>
+  new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(value);
+
+
 const MainDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -192,7 +196,7 @@ const MainDashboardPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
           <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
             <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total productos</p>
-            <p className="mt-1 text-2xl font-bold text-gray-900">{dashboardMetrics.totalProducts}</p>
+            <p className="mt-1 text-2xl font-bold text-gray-900">{formatNumber (dashboardMetrics.totalProducts)}</p>
           </div>
           <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
             <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Stock bajo</p>

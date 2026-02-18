@@ -31,10 +31,37 @@ class CategoryService {
    */
   async getCategories(): Promise<Category[]> {
     try {
-      const response = await apiClient.get<CategoryResponse>(this.baseUrl);
-      return response.results;
+      const allCategories: Category[] = [];
+      let page = 1;
+      let totalPages = 1;
+
+      do {
+        const response = await this.getCategoriesPage({ page, page_size: 100 });
+        allCategories.push(...response.results);
+        totalPages = response.total_pages || 1;
+        page += 1;
+      } while (page <= totalPages);
+
+      return allCategories;
     } catch (error: any) {
       throw new Error(error.response?.data?.message || 'Error al obtener categorías');
+    }
+  }
+
+  async getCategoriesPage(params: {
+    page?: number;
+    page_size?: number;
+  } = {}): Promise<CategoryResponse> {
+    try {
+      const query = new URLSearchParams();
+      if (params.page !== undefined) query.append('page', params.page.toString());
+      if (params.page_size !== undefined) query.append('page_size', params.page_size.toString());
+
+      const url = query.toString() ? `${this.baseUrl}?${query.toString()}` : this.baseUrl;
+      const response = await apiClient.get<CategoryResponse>(url);
+      return response;
+    } catch (error: any) {
+      throw new Error(error.response?.data?.message || 'Error al obtener páginas de categorías');
     }
   }
 

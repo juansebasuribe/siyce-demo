@@ -175,6 +175,19 @@ interface StockUpdateData {
   reference_document?: string;
 }
 
+interface InventoryItemCreateData {
+  product: number;
+  location: number;
+  quantity?: number;
+  min_quantity?: number;
+  max_quantity?: number;
+  flooor?: string;
+  aisle?: string;
+  shelf?: string;
+  bin?: string;
+  columnn?: string;
+}
+
 interface InventoryStats {
   total_items: number;
   low_stock_items: number;
@@ -569,6 +582,22 @@ export class InventoryService {
     } catch (error) {
       console.error('Error al obtener items con stock bajo:', error);
       throw new Error('Error al cargar items con stock bajo');
+    }
+  }
+
+  /**
+   * Crea un item de inventario (ubicación / producto / cantidades iniciales)
+   */
+  async createInventoryItem(data: InventoryItemCreateData): Promise<InventoryItem> {
+    try {
+      const response = await apiClient.post<BackendInventoryItem>(
+        INVENTORY_ENDPOINTS.ITEMS,
+        data
+      );
+      return transformBackendItem(response);
+    } catch (error) {
+      console.error('Error al crear item de inventario:', error);
+      throw new Error('Error al agregar el inventario inicial');
     }
   }
 

@@ -90,6 +90,10 @@ export const AdminInventoryPage: React.FC = () => {
     totalValue: 0
   });
 
+const formatNumber = (value: number): string =>
+  new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 }).format(value);
+
+
   // ========================================
   // CARGA DE DATOS CON CACHÉ
   // ========================================
@@ -697,7 +701,7 @@ export const AdminInventoryPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="px-6 py-4">
-                          <span className="text-lg font-bold text-gray-900">{item.current_stock}</span>
+                          <span className="text-lg font-bold text-gray-900">{formatNumber(item.current_stock)}</span>
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-600">
                           <div className="flex flex-col gap-0.5">

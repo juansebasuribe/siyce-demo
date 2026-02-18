@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../shared/stores';
 import warehouseService from '../shared/services/warehouseService';
@@ -32,6 +32,18 @@ const SellerTaTDashboardPage: React.FC = () => {
   const [headerStock] = useState<StockFilter>('all');
   const [headerFilterToken, setHeaderFilterToken] = useState(0);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const filterOverrides = useMemo(
+    () => ({
+      search: headerSearch || undefined,
+      category: headerCategory ? String(headerCategory) : undefined,
+      ...(headerStock === 'low'
+        ? { needs_restock: true }
+        : headerStock === 'out'
+        ? { in_stock: false }
+        : {})
+    }),
+    [headerSearch, headerCategory, headerStock]
+  );
 
   // ========================
   // EFFECTS
@@ -164,15 +176,7 @@ const SellerTaTDashboardPage: React.FC = () => {
           pageSize={25}
           useAssignedWarehouse
           warehouseId={selectedWarehouse}
-          filterOverrides={{
-            search: headerSearch || undefined,
-            category: headerCategory ? String(headerCategory) : undefined,
-            ...(headerStock === 'low'
-              ? { needs_restock: true }
-              : headerStock === 'out'
-              ? { in_stock: false }
-              : {}),
-          }}
+          filterOverrides={filterOverrides}
           filterOverridesToken={headerFilterToken}
         />
       </Suspense>

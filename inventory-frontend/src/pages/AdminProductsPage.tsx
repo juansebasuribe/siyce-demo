@@ -136,6 +136,12 @@ const formatCurrency = (value: number): string =>
     minimumFractionDigits: 0
   }).format(Number.isFinite(value) ? value : 0);
 
+const formatNumber = (value: number): string =>
+  new Intl.NumberFormat('es-CO', {
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0
+  }).format(Number.isFinite(value) ? value : 0);
+
 const normalizeProduct = (product: ProductType): ProductWithStock => {
   const stockSource = Array.isArray(product.stock_by_location)
     ? product.stock_by_location
@@ -485,6 +491,10 @@ export const AdminProductsPage: React.FC = () => {
     lowStock: 0,
     inventoryValue: 0
   });
+  const [inventoryTotals, setInventoryTotals] = useState<{ totalUnits: number; inventoryValue: number } | null>(null);
+  const [inventoryTotalsLoading, setInventoryTotalsLoading] = useState(false);
+  const displayedUnits = inventoryTotals?.totalUnits ?? stats.totalUnits;
+  const displayedInventoryValue = inventoryTotals?.inventoryValue ?? stats.inventoryValue;
 
   // ========================================
   // CARGA DE DATOS
@@ -511,6 +521,41 @@ export const AdminProductsPage: React.FC = () => {
       setLocations(locationList);
     } catch (error) {
       console.error('Error al cargar categorías o ubicaciones:', error);
+    }
+  }, []);
+
+  const updateInventoryTotals = useCallback(async () => {
+    setInventoryTotalsLoading(true);
+    try {
+      const pageSize = 250;
+      let currentPage = 1;
+      let totalUnits = 0;
+      let inventoryValue = 0;
+      let totalPages = 1;
+
+      do {
+        const response = await inventoryService.getInventoryItems({
+          page: currentPage,
+          page_size: pageSize
+        });
+        totalPages = response.total_pages || 1;
+        response.results.forEach(item => {
+          const units = Number(item.current_stock ?? 0);
+          const cost = Number(item.unit_cost ?? 0);
+          totalUnits += units;
+          inventoryValue += units * cost;
+        });
+        currentPage += 1;
+      } while (currentPage <= totalPages);
+
+      setInventoryTotals({
+        totalUnits,
+        inventoryValue
+      });
+    } catch (error) {
+      console.error('Error al calcular totales reales de inventario:', error);
+    } finally {
+      setInventoryTotalsLoading(false);
     }
   }, []);
 
@@ -548,12 +593,13 @@ export const AdminProductsPage: React.FC = () => {
         lowStock: statsPayload.low_stock ?? 0,
         inventoryValue: statsPayload.inventory_value ?? 0
       });
+      void updateInventoryTotals();
     } catch (error) {
       console.error('Error al cargar productos:', error);
     } finally {
       setLoading(false);
     }
-  }, [searchTerm, filterCategory, filterStock]);
+  }, [searchTerm, filterCategory, filterStock, updateInventoryTotals]);
 
   useEffect(() => {
     void loadMetadata();
@@ -651,12 +697,13 @@ export const AdminProductsPage: React.FC = () => {
     setMovementSelectedItem(null);
     setIsModalTransitioning(false);
     void fetchProducts(currentPage);
+    void updateInventoryTotals();
     setMovementToast({ type: 'success', message: 'Movimiento registrado correctamente.' });
     if (movementToastTimerRef.current) {
       window.clearTimeout(movementToastTimerRef.current);
     }
     movementToastTimerRef.current = window.setTimeout(() => setMovementToast(null), 3500);
-  }, [fetchProducts, currentPage]);
+  }, [fetchProducts, currentPage, updateInventoryTotals]);
 
   const handleMovementNotify = useCallback((type: 'success' | 'error', message: string) => {
     setMovementToast({ type, message });
@@ -734,11 +781,12 @@ export const AdminProductsPage: React.FC = () => {
   const handleProductSaved = useCallback(() => {
     // Inmediatamente recargar datos y limpiar estado
     void fetchProducts(currentPage);
+    void updateInventoryTotals();
     setShowCreateModal(false);
     setShowEditModal(false);
     setSelectedProduct(null);
     setIsModalTransitioning(false);
-  }, [fetchProducts, currentPage]);
+  }, [fetchProducts, currentPage, updateInventoryTotals]);
 
   const handleCloseCreateModal = useCallback(() => {
     setIsModalTransitioning(true);
@@ -891,7 +939,7 @@ export const AdminProductsPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total Productos</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{stats.totalProducts}</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">{formatNumber(stats.totalProducts)}</p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100">
               <Package className="h-6 w-6 text-blue-600" />
@@ -902,8 +950,10 @@ export const AdminProductsPage: React.FC = () => {
         <div className={COLORS.card + ' p-5'}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Unidades Totales</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{stats.totalUnits}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Unidades reales</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">
+                {inventoryTotalsLoading ? 'calculando...' : formatNumber(displayedUnits)}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-100">
               <TrendingUp className="h-6 w-6 text-green-600" />
@@ -926,8 +976,10 @@ export const AdminProductsPage: React.FC = () => {
         <div className={COLORS.card + ' p-5'}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Valor Inventario</p>
-              <p className="mt-1 text-xl font-bold text-gray-900">{formatCurrency(stats.inventoryValue)}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Valor real del inventario</p>
+              <p className="mt-1 text-xl font-bold text-gray-900">
+                {inventoryTotalsLoading ? 'calculando...' : formatCurrency(displayedInventoryValue)}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-100">
               <DollarSign className="h-6 w-6 text-emerald-600" />
@@ -1026,8 +1078,8 @@ export const AdminProductsPage: React.FC = () => {
                     <th className="px-6 py-4">Producto</th>
                     <th className="px-6 py-4">Categoría</th>
                     <th className="px-6 py-4">Stock</th>
-                    <th className="px-6 py-4">Precio</th>
-                    <th className="px-6 py-4">Rotacion</th>
+                    <th className="px-6 py-4">Precio detal</th>
+                    <th className="px-6 py-4">Rotación</th>
                     <th className="px-6 py-4">Estado</th>
                     <th className="px-6 py-4 text-right">Acciones</th>
                   </tr>
@@ -1064,10 +1116,10 @@ export const AdminProductsPage: React.FC = () => {
                         <td className="px-6 py-4">
                           <div className="flex flex-col">
                             <span className="font-bold text-gray-900">
-                              {product.total_stock || 0} uds
+                              {formatNumber(product.total_stock || 0)} uds
                             </span>
                             <span className="text-xs text-gray-500">
-                              {product.stock_by_location.length} ubicaciones · {product.total_stock || 0} uds
+                              {product.stock_by_location.length} ubicaciones · {formatNumber(product.total_stock || 0)} uds
                             </span>
                           </div>
                         </td>
@@ -1313,6 +1365,7 @@ export const AdminProductsPage: React.FC = () => {
           isOpen={showCreateModal}
           onClose={handleCloseCreateModal}
           onProductCreated={handleProductSaved}
+          onNotify={handleMovementNotify}
         />
       )}
       {isScannerOpen && (

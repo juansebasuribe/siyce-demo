@@ -2,10 +2,13 @@
 
 
 import React, { useState, useEffect } from 'react';
-import { X, Package, DollarSign, Hash, FileText, Tag, Upload, Image, Trash2, Users } from 'lucide-react';
+import { X, Package, DollarSign, Hash, FileText, Tag, Upload, Image, Trash2, Users, Warehouse } from 'lucide-react';
+import { inventoryService } from '../services/inventoryService';
 import { productService } from '../services/productService';
 import { categoryService } from '../services/categoryService';
 import { providerService } from '../../../shared/services/providerService';
+import warehouseService from '../../../shared/services/warehouseService';
+import type { WarehouseLocation } from '../../../shared/services/warehouseService';
 import type { ProductCreate, Provider } from '../../../shared/types/product.types';
 import BarcodeScanner from './BarcodeScanner';
 
@@ -21,16 +24,44 @@ interface Category {
   updated_date: string;
 }
 
+interface InventoryFormState {
+  location: string;
+  location_code: string;
+  quantity: string;
+  min_quantity: string;
+  max_quantity: string;
+  flooor: string;
+  aisle: string;
+  shelf: string;
+  bin: string;
+  columnn: string;
+}
+
+const INITIAL_INVENTORY_STATE: InventoryFormState = {
+  location: '',
+  location_code: '',
+  quantity: '',
+  min_quantity: '',
+  max_quantity: '',
+  flooor: '',
+  aisle: '',
+  shelf: '',
+  bin: '',
+  columnn: ''
+};
+
 interface ProductCreateModalProps {
   isOpen: boolean;
   onClose: () => void;
   onProductCreated: (product: any) => void;
+  onNotify?: (type: 'success' | 'error', message: string) => void;
 }
 
 export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
   isOpen,
   onClose,
-  onProductCreated
+  onProductCreated,
+  onNotify
 }) => {
   // TEMPORAL: Deshabilitar imágenes adicionales hasta que se arregle el backend
   const ENABLE_ADDITIONAL_IMAGES = false;
@@ -57,6 +88,10 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
   const [additionalImagePreviews, setAdditionalImagePreviews] = useState<string[]>([]);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [detectedCode, setDetectedCode] = useState('');
+  const [locations, setLocations] = useState<WarehouseLocation[]>([]);
+  const [locationsLoading, setLocationsLoading] = useState(false);
+  const [inventoryData, setInventoryData] = useState<InventoryFormState>(INITIAL_INVENTORY_STATE);
+  const [inventoryErrors, setInventoryErrors] = useState<Record<string, string>>({});
 
   const handleBarcodeDetected = (code: string) => {
     const cleanedCode = code.trim();
@@ -76,13 +111,14 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
     if (isOpen) {
       loadCategories();
       loadProviders();
+      loadLocations();
     }
   }, [isOpen]);
 
   const loadCategories = async () => {
     try {
-      const data = await categoryService.getCategories();
-      setCategories(data.results || []);
+      const allCategories = await categoryService.getAllCategories();
+      setCategories(allCategories);
     } catch (error) {
       console.error('Error loading categories:', error);
     }
@@ -97,6 +133,18 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
       console.error('Error loading providers:', error);
     } finally {
       setProvidersLoading(false);
+    }
+  };
+
+  const loadLocations = async () => {
+    try {
+      setLocationsLoading(true);
+      const response = await warehouseService.getLocations();
+      setLocations(response || []);
+    } catch (error) {
+      console.error('Error loading ubicaciones:', error);
+    } finally {
+      setLocationsLoading(false);
     }
   };
 
@@ -135,6 +183,43 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
         return newErrors;
       });
     }
+  };
+
+  const handleInventoryFieldChange = (field: keyof InventoryFormState, value: string) => {
+    setInventoryData(prev => {
+      const next = { ...prev, [field]: value };
+      if (field === 'location') {
+        const selectedLocation = locations.find(loc => String(loc.id) === value);
+        next.location_code = selectedLocation?.code || '';
+      }
+      return next;
+    });
+    if (inventoryErrors[field]) {
+      setInventoryErrors(prev => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
+  const parseNumericInput = (value: string): number | undefined => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
+  const resetInventoryForm = () => {
+    setInventoryData(INITIAL_INVENTORY_STATE);
+    setInventoryErrors({});
+  };
+
+  const optionalText = (value: string): string | undefined => {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : undefined;
   };
 
   // Funciones para manejar imágenes
@@ -261,7 +346,23 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
+    setInventoryErrors({});
+
+    const quantityInput = inventoryData.quantity.trim();
+    const quantityValue = parseNumericInput(inventoryData.quantity);
+    const wantsInventory = quantityValue !== undefined && quantityValue > 0;
+
+    if (quantityInput && quantityValue === undefined) {
+      setInventoryErrors({ quantity: 'Ingresa un número válido para la cantidad' });
+      return;
+    }
+
+    if (wantsInventory && !inventoryData.location) {
+      setInventoryErrors({ location: 'Selecciona una ubicación para el inventario inicial' });
+      return;
+    }
+
     if (!validateForm()) {
       return;
     }
@@ -282,7 +383,6 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
         wholesale_price: wholesalePrice,
         cost_price: costPrice,
         main_image: mainImage || undefined,
-        // TEMPORAL: Deshabilitar imágenes adicionales hasta que se arregle el backend
         additional_images: ENABLE_ADDITIONAL_IMAGES && additionalImages.length > 0 ? additionalImages.map((file, index) => ({
           image: file,
           order: index + 1,
@@ -292,12 +392,77 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
 
       const newProduct = await productService.createProduct(productData);
       
-      // Verificar si se creó exitosamente
       if (newProduct) {
-        onProductCreated(newProduct);
-        onClose();
-        
-        // Resetear formulario
+        let notifyType: 'success' | 'error' = 'success';
+        const notifyMessages: string[] = [];
+
+        if (wantsInventory) {
+          const inventoryPayload: Parameters<typeof inventoryService.createInventoryItem>[0] = {
+            product: newProduct.id,
+            location: Number(inventoryData.location),
+          };
+          const minStock = parseNumericInput(inventoryData.min_quantity);
+          if (minStock !== undefined) {
+            inventoryPayload.min_quantity = minStock;
+          }
+          const maxStock = parseNumericInput(inventoryData.max_quantity);
+          if (maxStock !== undefined) {
+            inventoryPayload.max_quantity = maxStock;
+          }
+
+          const flooorValue = optionalText(inventoryData.flooor);
+          const aisleValue = optionalText(inventoryData.aisle);
+          const shelfValue = optionalText(inventoryData.shelf);
+          const binValue = optionalText(inventoryData.bin);
+          const columnnValue = optionalText(inventoryData.columnn);
+
+          if (flooorValue) inventoryPayload.flooor = flooorValue;
+          if (aisleValue) inventoryPayload.aisle = aisleValue;
+          if (shelfValue) inventoryPayload.shelf = shelfValue;
+          if (binValue) inventoryPayload.bin = binValue;
+          if (columnnValue) inventoryPayload.columnn = columnnValue;
+
+          const selectedLocation = locations.find(loc => String(loc.id) === inventoryData.location);
+          const toLocationCode = inventoryData.location_code || selectedLocation?.code || '';
+          const shouldCreateMovement = Boolean(toLocationCode);
+
+          if (!shouldCreateMovement) {
+            inventoryPayload.quantity = quantityValue ?? 0;
+          }
+
+          try {
+            await inventoryService.createInventoryItem(inventoryPayload);
+            notifyMessages.push('Inventario inicial registrado.');
+
+            if (shouldCreateMovement) {
+              try {
+                await inventoryService.createMovement({
+                  movement_type: 'entry',
+                  product_barcode: newProduct.bar_code || formData.bar_code,
+                  quantity: quantityValue ?? 0,
+                  to_location_code: toLocationCode,
+                  flooor: flooorValue,
+                  aisle: aisleValue,
+                  shelf: shelfValue,
+                  bin: binValue,
+                  columnn: columnnValue
+                });
+                notifyMessages.push('Movimiento de entrada registrado.');
+              } catch (movementError: any) {
+                notifyType = 'error';
+                const reason = movementError?.message || 'no se pudo registrar el movimiento.';
+                notifyMessages.push(`Producto creado, pero el movimiento no se registró: ${reason}`);
+              }
+            }
+          } catch (inventoryError: any) {
+            notifyType = 'error';
+            const reason = inventoryError?.message || 'verifica la ubicación y vuelva a intentarlo.';
+            notifyMessages.push(`Producto creado, pero no se pudo registrar el inventario inicial: ${reason}`);
+          }
+        } else {
+          notifyMessages.push('Producto creado correctamente.');
+        }
+
         setFormData({
           name: '',
           description: '',
@@ -309,17 +474,23 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
           provider: undefined
         });
         setErrors({});
+        resetInventoryForm();
         
-        // Resetear imágenes
         setMainImage(null);
         setMainImagePreview('');
         setAdditionalImages([]);
         setAdditionalImagePreviews([]);
+
+        if (notifyMessages.length) {
+          onNotify?.(notifyType, notifyMessages.join(' '));
+        }
+
+        onProductCreated(newProduct);
+        onClose();
       }
     } catch (error: any) {
       console.error('Error creating product:', error);
       
-      // Manejar errores del servidor
       if (error.response?.data) {
         const serverErrors: Record<string, string> = {};
         Object.keys(error.response.data).forEach(key => {
@@ -552,6 +723,139 @@ export const ProductCreateModal: React.FC<ProductCreateModalProps> = ({
                 ))}
               </select>
               {errors.provider && <p className="text-red-500 text-xs mt-1">{errors.provider}</p>}
+            </div>
+          </div>
+
+          {/* Inventario inicial */}
+          <div className="space-y-3 rounded-2xl border border-dashed border-gray-200 bg-slate-50/70 p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+              <Warehouse className="w-4 h-4 text-gray-500" />
+              <span>Inventario inicial</span>
+            </div>
+            <p className="text-xs text-gray-500">
+              Completa ubicación y cantidad para crear el primer registro de inventario desde aquí.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Ubicación</label>
+                <select
+                  value={inventoryData.location}
+                  onChange={(e) => handleInventoryFieldChange('location', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-lg text-sm transition-colors focus:ring-2 focus:ring-green-500 focus:border-transparent ${
+                    inventoryErrors.location ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-white'
+                  }`}
+                  disabled={locationsLoading}
+                >
+                  <option value="">
+                    {locationsLoading ? 'Cargando ubicaciones...' : 'Seleccionar ubicación'}
+                  </option>
+                  {locations.map(location => (
+                    <option key={location.id} value={location.id}>
+                      {location.name} {location.code ? `(${location.code})` : ''}
+                    </option>
+                  ))}
+                </select>
+                {inventoryErrors.location && (
+                  <p className="text-red-500 text-xs mt-1">{inventoryErrors.location}</p>
+                )}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Cantidad inicial</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={inventoryData.quantity}
+                  onChange={(e) => handleInventoryFieldChange('quantity', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-lg text-sm transition-colors focus:ring-2 focus:ring-green-500 focus:border-transparent ${
+                    inventoryErrors.quantity ? 'border-red-300 bg-red-50' : 'border-gray-300 bg-white'
+                  }`}
+                  placeholder="Ej. 10"
+                />
+                {inventoryErrors.quantity && (
+                  <p className="text-red-500 text-xs mt-1">{inventoryErrors.quantity}</p>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Stock mínimo (opcional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={inventoryData.min_quantity}
+                  onChange={(e) => handleInventoryFieldChange('min_quantity', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                  placeholder="Ej. 5"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Stock máximo (opcional)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={inventoryData.max_quantity}
+                  onChange={(e) => handleInventoryFieldChange('max_quantity', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                  placeholder="Ej. 20"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Piso (flooor)</label>
+                <input
+                  type="text"
+                  value={inventoryData.flooor}
+                  onChange={(e) => handleInventoryFieldChange('flooor', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                  placeholder="Piso, ej. F1"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Pasillo (aisle)</label>
+                <input
+                  type="text"
+                  value={inventoryData.aisle}
+                  onChange={(e) => handleInventoryFieldChange('aisle', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                  placeholder="Pasillo, ej. A2"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Estante (shelf)</label>
+                <input
+                  type="text"
+                  value={inventoryData.shelf}
+                  onChange={(e) => handleInventoryFieldChange('shelf', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                  placeholder="Estante, ej. S3"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">Fila (bin)</label>
+                <input
+                  type="text"
+                  value={inventoryData.bin}
+                  onChange={(e) => handleInventoryFieldChange('bin', e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                  placeholder="Fila/Bin, ej. B1"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">Columna (columnn)</label>
+              <input
+                type="text"
+                value={inventoryData.columnn}
+                onChange={(e) => handleInventoryFieldChange('columnn', e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent transition-colors"
+                placeholder="Columna, ej. C4"
+              />
             </div>
           </div>
 

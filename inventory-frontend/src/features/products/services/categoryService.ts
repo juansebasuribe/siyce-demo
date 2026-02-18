@@ -120,6 +120,34 @@ export class CategoryService {
   }
 
   /**
+   * Obtiene la lista completa de categorías paginadas
+   */
+  async getAllCategories(filters: CategoryFilter = {}): Promise<Category[]> {
+    const allCategories: Category[] = [];
+    const baseFilters = { ...filters };
+    const requestedPageSize = baseFilters.page_size ?? 100;
+    let currentPage = baseFilters.page ?? 1;
+
+    while (true) {
+      const response = await this.getCategories({
+        ...baseFilters,
+        page: currentPage,
+        page_size: requestedPageSize
+      });
+
+      allCategories.push(...response.results);
+
+      if (!response.next || response.results.length === 0) {
+        break;
+      }
+
+      currentPage += 1;
+    }
+
+    return allCategories;
+  }
+
+  /**
    * Obtiene una categoría por ID
    */
   async getCategory(id: number): Promise<Category> {

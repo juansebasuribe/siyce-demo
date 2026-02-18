@@ -97,10 +97,10 @@ export const ProductEditModal: React.FC<ProductEditModalProps> = ({
     let isMounted = true;
     
     categoryService
-      .getCategories()
+      .getAllCategories()
       .then((data) => {
         if (isMounted && isMountedRef.current) {
-          setCategories(data.results || []);
+          setCategories(data);
         }
       })
       .catch((error) => {
