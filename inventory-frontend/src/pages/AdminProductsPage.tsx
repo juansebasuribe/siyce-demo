@@ -1,9 +1,11 @@
 ﻿// src/pages/panelProductsPage.tsx
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   //ArrowLeft,
+  ArrowDownCircle,
+  ArrowUpCircle,
   ChevronLeft,
   ChevronRight,
   DollarSign,
@@ -35,6 +37,8 @@ import { ProductCreateModal } from '../features/products/components/ProductCreat
 import BarcodeScanner from '../features/products/components/BarcodeScanner';
 import type { Product as ProductType } from '../shared/types/product.types';
 import { getProductImageUrl } from '../shared/utils/url.utils';
+import { MovementModal } from '../shared/components/modals/MovementModal';
+import type { MovementType } from '../shared/components/modals/MovementModal';
 
 // ========================================
 // TIPOS Y CONSTANTES
@@ -128,6 +132,12 @@ const formatCurrency = (value: number): string =>
   new Intl.NumberFormat('es-CO', {
     style: 'currency',
     currency: 'COP',
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0
+  }).format(Number.isFinite(value) ? value : 0);
+
+const formatNumber = (value: number): string =>
+  new Intl.NumberFormat('es-CO', {
     maximumFractionDigits: 0,
     minimumFractionDigits: 0
   }).format(Number.isFinite(value) ? value : 0);
@@ -437,209 +447,6 @@ const LocationModal: React.FC<LocationModalProps> = ({ isOpen, onClose, product,
 };
 
 // ========================================
-// COMPONENTE: MODAL DE MOVIMIENTO RAPIDO
-// ========================================
-
-type MovementType = 'entry' | 'exit' | 'transfer';
-
-interface QuickMovementModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
-  product: ProductWithStock | null;
-  locations: Location[];
-}
-
-const QuickMovementModal: React.FC<QuickMovementModalProps> = ({
-  isOpen,
-  onClose,
-  onSuccess,
-  product,
-  locations
-}) => {
-  const [movementType, setMovementType] = useState<MovementType>('entry');
-  const [quantity, setQuantity] = useState(0);
-  const [fromLocation, setFromLocation] = useState('');
-  const [toLocation, setToLocation] = useState('');
-  const [notes, setNotes] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setMovementType('entry');
-    setQuantity(0);
-    setFromLocation('');
-    setToLocation('');
-    setNotes('');
-    setError(null);
-    setSaving(false);
-  }, [isOpen]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!product) return;
-
-    if (quantity <= 0) {
-      setError('La cantidad debe ser mayor a 0.');
-      return;
-    }
-
-    if (movementType !== 'entry' && !fromLocation) {
-      setError('Seleccione ubicacion de origen.');
-      return;
-    }
-
-    if ((movementType === 'entry' || movementType === 'transfer') && !toLocation) {
-      setError('Seleccione ubicacion de destino.');
-      return;
-    }
-
-    setSaving(true);
-    setError(null);
-
-    try {
-      const payload: any = {
-        movement_type: movementType,
-        product_barcode: product.bar_code,
-        quantity: Number(quantity)
-      };
-
-      if (notes.trim()) payload.notes = notes.trim();
-      if (fromLocation) payload.from_location_code = fromLocation;
-      if (toLocation) payload.to_location_code = toLocation;
-
-      await inventoryService.createMovement(payload);
-      onSuccess();
-      onClose();
-    } catch (err) {
-      console.error('Error al crear movimiento:', err);
-      setError('Error al crear el movimiento.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (!isOpen || !product) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900">Ajustar stock</h2>
-            <p className="text-sm text-gray-500">{product.name}</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
-          {error && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Tipo</label>
-            <select
-              value={movementType}
-              onChange={e => setMovementType(e.target.value as MovementType)}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-            >
-              <option value="entry">Entrada</option>
-              <option value="exit">Salida</option>
-              <option value="transfer">Transferencia</option>
-            </select>
-          </div>
-
-          {movementType !== 'entry' && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">Ubicacion de origen</label>
-              <select
-                value={fromLocation}
-                onChange={e => setFromLocation(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                <option value="">Seleccione una ubicacion</option>
-                {locations.map(location => (
-                  <option key={location.code} value={location.code}>
-                    {location.name} ({location.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {(movementType === 'entry' || movementType === 'transfer') && (
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">Ubicacion de destino</label>
-              <select
-                value={toLocation}
-                onChange={e => setToLocation(e.target.value)}
-                className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              >
-                <option value="">Seleccione una ubicacion</option>
-                {locations.map(location => (
-                  <option key={location.code} value={location.code}>
-                    {location.name} ({location.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Cantidad</label>
-            <input
-              type="number"
-              min="1"
-              value={quantity || ''}
-              onChange={e => setQuantity(Number(e.target.value))}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              placeholder="Ingrese la cantidad"
-            />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-medium text-gray-700">Notas</label>
-            <textarea
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              rows={3}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              placeholder="Observaciones..."
-            />
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-            >
-              {saving ? 'Guardando...' : 'Guardar'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
-
-// ========================================
 // COMPONENTE PRINCIPAL
 // ========================================
 
@@ -668,7 +475,11 @@ export const AdminProductsPage: React.FC = () => {
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<ProductWithStock | null>(null);
   const [isModalTransitioning, setIsModalTransitioning] = useState(false);
-  const [quickMovementOpen, setQuickMovementOpen] = useState(false);
+  const [movementModalOpen, setMovementModalOpen] = useState(false);
+  const [movementSelectedItem, setMovementSelectedItem] = useState<InventoryItem | null>(null);
+  const [movementType, setMovementType] = useState<MovementType>('adjustment');
+  const movementToastTimerRef = useRef<number | null>(null);
+  const [movementToast, setMovementToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [expandedProductId, setExpandedProductId] = useState<number | null>(null);
   const [locationEdits, setLocationEdits] = useState<Record<number, { min: string; max: string }>>({});
   const [openActionId, setOpenActionId] = useState<number | null>(null);
@@ -680,6 +491,10 @@ export const AdminProductsPage: React.FC = () => {
     lowStock: 0,
     inventoryValue: 0
   });
+  const [inventoryTotals, setInventoryTotals] = useState<{ totalUnits: number; inventoryValue: number } | null>(null);
+  const [inventoryTotalsLoading, setInventoryTotalsLoading] = useState(false);
+  const displayedUnits = inventoryTotals?.totalUnits ?? stats.totalUnits;
+  const displayedInventoryValue = inventoryTotals?.inventoryValue ?? stats.inventoryValue;
 
   // ========================================
   // CARGA DE DATOS
@@ -706,6 +521,41 @@ export const AdminProductsPage: React.FC = () => {
       setLocations(locationList);
     } catch (error) {
       console.error('Error al cargar categorías o ubicaciones:', error);
+    }
+  }, []);
+
+  const updateInventoryTotals = useCallback(async () => {
+    setInventoryTotalsLoading(true);
+    try {
+      const pageSize = 250;
+      let currentPage = 1;
+      let totalUnits = 0;
+      let inventoryValue = 0;
+      let totalPages = 1;
+
+      do {
+        const response = await inventoryService.getInventoryItems({
+          page: currentPage,
+          page_size: pageSize
+        });
+        totalPages = response.total_pages || 1;
+        response.results.forEach(item => {
+          const units = Number(item.current_stock ?? 0);
+          const cost = Number(item.unit_cost ?? 0);
+          totalUnits += units;
+          inventoryValue += units * cost;
+        });
+        currentPage += 1;
+      } while (currentPage <= totalPages);
+
+      setInventoryTotals({
+        totalUnits,
+        inventoryValue
+      });
+    } catch (error) {
+      console.error('Error al calcular totales reales de inventario:', error);
+    } finally {
+      setInventoryTotalsLoading(false);
     }
   }, []);
 
@@ -743,12 +593,13 @@ export const AdminProductsPage: React.FC = () => {
         lowStock: statsPayload.low_stock ?? 0,
         inventoryValue: statsPayload.inventory_value ?? 0
       });
+      void updateInventoryTotals();
     } catch (error) {
       console.error('Error al cargar productos:', error);
     } finally {
       setLoading(false);
     }
-  }, [searchTerm, filterCategory, filterStock]);
+  }, [searchTerm, filterCategory, filterStock, updateInventoryTotals]);
 
   useEffect(() => {
     void loadMetadata();
@@ -774,6 +625,14 @@ export const AdminProductsPage: React.FC = () => {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [openActionId]);
+
+  useEffect(() => {
+    return () => {
+      if (movementToastTimerRef.current) {
+        window.clearTimeout(movementToastTimerRef.current);
+      }
+    };
+  }, []);
 
   // ========================================
   // HANDLERS
@@ -813,23 +672,45 @@ export const AdminProductsPage: React.FC = () => {
     }, 100);
   }, [isModalTransitioning]);
 
-  const handleOpenQuickMovement = useCallback((product: ProductWithStock) => {
+  const handleOpenMovementModal = useCallback((product: ProductWithStock, type: MovementType) => {
     if (isModalTransitioning) return;
     setIsModalTransitioning(true);
-    setSelectedProduct(product);
+    setMovementSelectedItem(product.stock_by_location[0] || null);
+    setMovementType(type);
     setTimeout(() => {
-      setQuickMovementOpen(true);
+      setMovementModalOpen(true);
       setIsModalTransitioning(false);
     }, 100);
   }, [isModalTransitioning]);
 
-  const handleCloseQuickMovement = useCallback(() => {
+  const handleCloseMovementModal = useCallback(() => {
     setIsModalTransitioning(true);
-    setQuickMovementOpen(false);
+    setMovementModalOpen(false);
     setTimeout(() => {
-      setSelectedProduct(null);
+      setMovementSelectedItem(null);
       setIsModalTransitioning(false);
     }, 300);
+  }, []);
+
+  const handleMovementSuccess = useCallback(() => {
+    setMovementModalOpen(false);
+    setMovementSelectedItem(null);
+    setIsModalTransitioning(false);
+    void fetchProducts(currentPage);
+    void updateInventoryTotals();
+    setMovementToast({ type: 'success', message: 'Movimiento registrado correctamente.' });
+    if (movementToastTimerRef.current) {
+      window.clearTimeout(movementToastTimerRef.current);
+    }
+    movementToastTimerRef.current = window.setTimeout(() => setMovementToast(null), 3500);
+  }, [fetchProducts, currentPage, updateInventoryTotals]);
+
+  const handleMovementNotify = useCallback((type: 'success' | 'error', message: string) => {
+    setMovementToast({ type, message });
+    if (movementToastTimerRef.current) {
+      window.clearTimeout(movementToastTimerRef.current);
+    }
+    movementToastTimerRef.current = window.setTimeout(() => setMovementToast(null), 3500);
   }, []);
 
   const handleToggleExpanded = useCallback((product: ProductWithStock) => {
@@ -900,11 +781,12 @@ export const AdminProductsPage: React.FC = () => {
   const handleProductSaved = useCallback(() => {
     // Inmediatamente recargar datos y limpiar estado
     void fetchProducts(currentPage);
+    void updateInventoryTotals();
     setShowCreateModal(false);
     setShowEditModal(false);
     setSelectedProduct(null);
     setIsModalTransitioning(false);
-  }, [fetchProducts, currentPage]);
+  }, [fetchProducts, currentPage, updateInventoryTotals]);
 
   const handleCloseCreateModal = useCallback(() => {
     setIsModalTransitioning(true);
@@ -1057,7 +939,7 @@ export const AdminProductsPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total Productos</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{stats.totalProducts}</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">{formatNumber(stats.totalProducts)}</p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100">
               <Package className="h-6 w-6 text-blue-600" />
@@ -1068,8 +950,10 @@ export const AdminProductsPage: React.FC = () => {
         <div className={COLORS.card + ' p-5'}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Unidades Totales</p>
-              <p className="mt-1 text-2xl font-bold text-gray-900">{stats.totalUnits}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Unidades reales</p>
+              <p className="mt-1 text-2xl font-bold text-gray-900">
+                {inventoryTotalsLoading ? 'calculando...' : formatNumber(displayedUnits)}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-100">
               <TrendingUp className="h-6 w-6 text-green-600" />
@@ -1092,8 +976,10 @@ export const AdminProductsPage: React.FC = () => {
         <div className={COLORS.card + ' p-5'}>
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Valor Inventario</p>
-              <p className="mt-1 text-xl font-bold text-gray-900">{formatCurrency(stats.inventoryValue)}</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Valor real del inventario</p>
+              <p className="mt-1 text-xl font-bold text-gray-900">
+                {inventoryTotalsLoading ? 'calculando...' : formatCurrency(displayedInventoryValue)}
+              </p>
             </div>
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-100">
               <DollarSign className="h-6 w-6 text-emerald-600" />
@@ -1192,8 +1078,8 @@ export const AdminProductsPage: React.FC = () => {
                     <th className="px-6 py-4">Producto</th>
                     <th className="px-6 py-4">Categoría</th>
                     <th className="px-6 py-4">Stock</th>
-                    <th className="px-6 py-4">Precio</th>
-                    <th className="px-6 py-4">Rotacion</th>
+                    <th className="px-6 py-4">Precio detal</th>
+                    <th className="px-6 py-4">Rotación</th>
                     <th className="px-6 py-4">Estado</th>
                     <th className="px-6 py-4 text-right">Acciones</th>
                   </tr>
@@ -1230,10 +1116,10 @@ export const AdminProductsPage: React.FC = () => {
                         <td className="px-6 py-4">
                           <div className="flex flex-col">
                             <span className="font-bold text-gray-900">
-                              {product.total_stock || 0} uds
+                              {formatNumber(product.total_stock || 0)} uds
                             </span>
                             <span className="text-xs text-gray-500">
-                              {product.stock_by_location.length} ubicaciones · {product.total_stock || 0} uds
+                              {product.stock_by_location.length} ubicaciones · {formatNumber(product.total_stock || 0)} uds
                             </span>
                           </div>
                         </td>
@@ -1259,18 +1145,44 @@ export const AdminProductsPage: React.FC = () => {
                               <MoreVertical className="h-4 w-4" />
                             </button>
                             {openActionId === product.id && (
-                              <div className="absolute right-0 top-10 z-10 w-52 rounded-lg border border-gray-200 bg-white shadow-lg">
+                              <div className="absolute right-0 top-10 z-10 w-56 rounded-lg border border-gray-200 bg-white shadow-lg">
+                                <div className="border-b border-gray-100 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                  Ajustar stock
+                                </div>
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenActionId(null);
-                                    handleOpenQuickMovement(product);
+                                    handleOpenMovementModal(product, 'entry');
                                   }}
-                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-gray-50"
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
                                 >
-                                  <Warehouse className="h-4 w-4 text-gray-600" />
-                                  Ajustar stock
+                                  <ArrowDownCircle className="h-4 w-4 text-emerald-600" />
+                                  Entrada
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleOpenMovementModal(product, 'exit');
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                                >
+                                  <ArrowUpCircle className="h-4 w-4 text-red-600" />
+                                  Salida
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    handleOpenMovementModal(product, 'transfer');
+                                  }}
+                                  className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                                >
+                                  <Warehouse className="h-4 w-4 text-blue-600" />
+                                  Transferencia
+                                </button>
+                                <div className="border-t border-gray-100"></div>
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1453,6 +1365,7 @@ export const AdminProductsPage: React.FC = () => {
           isOpen={showCreateModal}
           onClose={handleCloseCreateModal}
           onProductCreated={handleProductSaved}
+          onNotify={handleMovementNotify}
         />
       )}
       {isScannerOpen && (
@@ -1506,14 +1419,29 @@ export const AdminProductsPage: React.FC = () => {
         />
       )}
 
-      {quickMovementOpen && selectedProduct && (
-        <QuickMovementModal
-          isOpen={quickMovementOpen}
-          onClose={handleCloseQuickMovement}
-          onSuccess={() => fetchProducts(currentPage)}
-          product={selectedProduct}
+      {movementModalOpen && (
+        <MovementModal
+          isOpen={movementModalOpen}
+          onClose={handleCloseMovementModal}
+          onSuccess={handleMovementSuccess}
+          onNotify={handleMovementNotify}
+          type={movementType}
+          item={movementSelectedItem}
           locations={locations}
         />
+      )}
+      {movementToast && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <div
+            className={`rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${
+              movementToast.type === 'success'
+                ? 'bg-green-600 text-white'
+                : 'bg-red-600 text-white'
+            }`}
+          >
+            {movementToast.message}
+          </div>
+        </div>
       )}
       </div>
     </div>

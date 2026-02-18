@@ -83,6 +83,7 @@ export class ApiClient {
       timeout: config.timeout,
       headers: config.defaultHeaders,
     });
+    this.axiosInstance.defaults.withCredentials = true;
 
     this.retryConfig = {
       retries: 3,
@@ -141,6 +142,14 @@ export class ApiClient {
         } else {
           if (import.meta.env.DEV) {
 
+          }
+        }
+        const csrfSensitiveMethods = ['post', 'put', 'patch', 'delete'];
+        const method = (config.method || 'get').toLowerCase();
+        if (csrfSensitiveMethods.includes(method) && typeof document !== 'undefined') {
+          const csrfMatch = document.cookie.match(/csrftoken=([^;]+)/);
+          if (csrfMatch) {
+            config.headers['X-CSRFToken'] = csrfMatch[1];
           }
         }
         

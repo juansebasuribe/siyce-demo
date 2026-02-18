@@ -158,9 +158,10 @@ class InventoryItemRepository:
     @staticmethod
     def get_active_items():
         """Obtener todos los items activos con relaciones optimizadas"""
-        return InventoryItem.objects.select_related(
+        queryset = InventoryItem.objects.select_related(
             'product', 'location', 'created_by', 'updated_by', 'user_modification'
         ).filter(active=True)
+        return InventoryItemRepository._order_queryset(queryset)
     
     @staticmethod
     def get_by_id(item_id):
@@ -249,39 +250,42 @@ class InventoryItemRepository:
         if location_id:
             queryset = queryset.filter(location_id=location_id)
             
-        return queryset
+        return InventoryItemRepository._order_queryset(queryset)
     
     @staticmethod
     def get_items_by_location(location_id):
         """Obtener items por ubicación"""
-        return InventoryItem.objects.select_related(
+        queryset = InventoryItem.objects.select_related(
             'product', 'location', 'created_by', 'updated_by', 'user_modification'
         ).filter(location_id=location_id, active=True)
+        return InventoryItemRepository._order_queryset(queryset)
     
     @staticmethod
     def get_items_needing_restock():
         """Obtener items que necesitan reabastecimiento"""
-        return InventoryItem.objects.select_related(
+        queryset = InventoryItem.objects.select_related(
             'product', 'location'
         ).filter(
             active=True,
             quantity__lte=models.F('min_quantity')
         )
+        return InventoryItemRepository._order_queryset(queryset)
     
     @staticmethod
     def get_overstocked_items():
         """Obtener items con sobrestock"""
-        return InventoryItem.objects.select_related(
+        queryset = InventoryItem.objects.select_related(
             'product', 'location'
         ).filter(
             active=True,
             quantity__gt=models.F('max_quantity')
         )
+        return InventoryItemRepository._order_queryset(queryset)
     
     @staticmethod
     def search_items(search_term):
         """Buscar items por término de búsqueda"""
-        return InventoryItem.objects.select_related(
+        queryset = InventoryItem.objects.select_related(
             'product', 'location'
         ).filter(
             Q(product__name__icontains=search_term) |
@@ -292,3 +296,9 @@ class InventoryItemRepository:
             Q(bin__icontains=search_term),
             active=True
         )
+        return InventoryItemRepository._order_queryset(queryset)
+
+    @staticmethod
+    def _order_queryset(queryset):
+        """Garantiza un order_by fijo para paginación"""
+        return queryset.order_by('location__name', 'product__name')

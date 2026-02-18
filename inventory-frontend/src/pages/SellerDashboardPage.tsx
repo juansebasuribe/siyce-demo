@@ -1,5 +1,5 @@
 // src/pages/SellerDashboardPage.tsx
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   AlertCircle,
@@ -43,6 +43,18 @@ const SellerDashboardPage: React.FC = () => {
   const [headerStock, setHeaderStock] = useState<StockFilter>('all');
   const [headerFilterToken, setHeaderFilterToken] = useState(0);
   const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const filterOverrides = useMemo(
+    () => ({
+      search: headerSearch || undefined,
+      category: headerCategory ? String(headerCategory) : undefined,
+      ...(headerStock === 'low'
+        ? { needs_restock: true }
+        : headerStock === 'out'
+        ? { in_stock: false }
+        : {})
+    }),
+    [headerSearch, headerCategory, headerStock]
+  );
   // ========================
   // EFFECTS
   // ========================
@@ -167,22 +179,15 @@ const SellerDashboardPage: React.FC = () => {
         </div>
       </div>
       
-      <Suspense fallback={<div className="text-center py-12">Cargando productos...</div>}>
-          <ProductList
+    <Suspense fallback={<div className="text-center py-12">Cargando productos...</div>}>
+        <ProductList
             onAddToCart={loadCartCount}
             onViewProduct={handleViewProduct}
             useAssignedWarehouse
             showFilters={true}
-            filterOverrides={{
-              search: headerSearch || undefined,
-              category: headerCategory ? String(headerCategory) : undefined,
-              ...(headerStock === 'low'
-                ? { needs_restock: true }
-                : headerStock === 'out'
-                ? { in_stock: false }
-                : {}),
-            }}
-          filterOverridesToken={headerFilterToken}
+            pageSize={25}
+            filterOverrides={filterOverrides}
+            filterOverridesToken={headerFilterToken}
         />
       </Suspense>
     </div>

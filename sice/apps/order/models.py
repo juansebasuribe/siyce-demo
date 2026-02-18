@@ -5,15 +5,49 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.client.models import Client
 from apps.base.models import OrderBase
 from apps.base.models import OrderItemBase
 from apps.base.models import OrderHistoryBase
+from apps.order.types import OrderPayment
 from apps.order.types import OrderStatus
 
 User = get_user_model()
 
 class Order(OrderBase):
     """Modelo concreto para órdenes"""
+    
+    client = models.ForeignKey(
+        Client,
+        null=True, blank=True,
+        on_delete=models.PROTECT,
+        related_name='orders',
+        verbose_name=_("Cliente"),
+        help_text=_("Cliente asociado a esta orden")
+    )
+    
+    payment_type = models.CharField(
+        max_length=10,
+        choices=OrderPayment.choices,
+        default='cash',
+        verbose_name=_("Tipo de pago")
+    )
+    
+    is_paid = models.BooleanField(
+        default=False,
+        verbose_name=_("Pagada"),
+        help_text=_("Indica si la orden ha sido pagada (aplica para crédito)")
+    )
+    paid_date = models.DateTimeField(
+        null=True, blank=True,
+        verbose_name=_("Fecha de pago")
+    )
+    due_date = models.DateField(
+        null=True, blank=True,
+        default=timezone.now(),
+        verbose_name=_("Fecha de vencimiento"),
+        help_text=_("Fecha límite de pago para créditos")
+    )
     
     status = models.CharField(
         max_length=20,

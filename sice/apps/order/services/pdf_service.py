@@ -36,7 +36,7 @@ class OrderPDFService:
                 pagesize=A4,
                 rightMargin=54,
                 leftMargin=54,
-                topMargin=48,
+                topMargin=54,
                 bottomMargin=54
             )
             
@@ -90,7 +90,7 @@ class OrderPDFService:
                 'HeaderRight',
                 parent=styles['Normal'],
                 fontSize=11,
-                alignment=2,
+                alignment=1,
                 textColor=theme['primary'],
                 fontName='Helvetica-Bold'
             )
@@ -99,7 +99,7 @@ class OrderPDFService:
                 'HeaderSmallRight',
                 parent=styles['Normal'],
                 fontSize=9,
-                alignment=2,
+                alignment=1,
                 textColor=theme['muted'],
                 fontName='Helvetica'
             )
@@ -107,19 +107,16 @@ class OrderPDFService:
             header_data = [
                 [
                     Paragraph("COMERCIALIZADORA TITA", title_style),
-                    Paragraph("Orden de compra", header_right_style)
+                    Paragraph(f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}", header_small_right),
                 ],
-                [
-                    Paragraph("NIT: 900.123.456-7", subtitle_style),
-                    Paragraph(f"Generado: {datetime.now().strftime('%d/%m/%Y %H:%M')}", header_small_right)
-                ]
             ]
 
-            header_table = Table(header_data, colWidths=[3.8*inch, 2.6*inch])
+            header_table = Table(header_data, colWidths=[4.2*inch, 2.8*inch])
             header_table.setStyle(TableStyle([
-                ('LINEBELOW', (0, -1), (-1, -1), 0.8, theme['border']),
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-                ('TOPPADDING', (0, 0), (-1, -1), 0)
+                ('TOPPADDING', (0, 0), (-1, -1), 0),
+                ('ALIGN', (0, 0), (0, 0), 'LEFT'),
+                ('ALIGN', (1, 0), (1, 0), 'RIGHT')
             ]))
 
             elements.append(header_table)
@@ -149,33 +146,24 @@ class OrderPDFService:
                 seller_phone = getattr(order.seller, 'phone_number', 'No disponible')
             
             # Información en dos columnas - VERSIÓN SIMPLIFICADA
-            left_info = "<br/>".join([
+            info_lines = [
                 f"<b>Vendedor:</b> {seller_name}",
                 f"<b>Email:</b> {seller_email}",
                 f"<b>Teléfono:</b> {seller_phone}",
-            ])
-            right_info = "<br/>".join([
                 f"<b>Fecha de orden:</b> {order.order_date.strftime('%d/%m/%Y %H:%M')}",
                 f"<b>N° Orden:</b> {order.order_uuid}",
                 f"<b>Ubicación:</b> {getattr(order.location, 'name', 'No asignada')}",
-            ])
-            order_info_data = [
-                [
-                    Paragraph(left_info, info_style),
-                    Paragraph(right_info, info_style),
-                ],
             ]
-            
-            # Crear tabla para información
-            info_table = Table(order_info_data, colWidths=[3.0*inch, 3.0*inch])
+            info_paragraph = Paragraph("<br/>".join(info_lines), info_style)
+            info_table = Table([[info_paragraph]], colWidths=[doc.width])
             info_table.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, -1), theme['light_bg']),
                 ('BOX', (0, 0), (-1, -1), 0.8, theme['border']),
                 ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-                ('LEFTPADDING', (0, 0), (-1, -1), 10),
-                ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-                ('TOPPADDING', (0, 0), (-1, -1), 8),
-                ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+                ('LEFTPADDING', (0, 0), (-1, -1), 12),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+                ('TOPPADDING', (0, 0), (-1, -1), 12),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
             ]))
             
             elements.append(info_table)
@@ -199,13 +187,9 @@ class OrderPDFService:
 
                     Paragraph('Nombre del Producto', product_header_style),
 
-                    Paragraph('Cantidad', product_header_style),
+                    Paragraph('Cant', product_header_style),
 
-                    Paragraph('Precio base', product_header_style),
-
-                    Paragraph('Desc. adicional', product_header_style),
-
-                    Paragraph('Precio final', product_header_style),
+                    Paragraph('Valor Unitario', product_header_style),
 
                     Paragraph('Total', product_header_style)
 
@@ -239,7 +223,7 @@ class OrderPDFService:
 
             if not hasattr(order, 'items') or not order.items.exists():
 
-                product_data.append(['', 'No hay productos en esta orden', '', '', '', '', ''])
+                product_data.append(['', 'No hay productos en esta orden', '', '', ''])
 
             else:
 
@@ -279,10 +263,6 @@ class OrderPDFService:
 
                         Paragraph(str(quantity), product_cell_style),
 
-                        Paragraph(format_currency(base_price), product_cell_style),
-
-                        Paragraph(discount_label, product_cell_style),
-
                         Paragraph(format_currency(item.unit_price), product_cell_style),
 
                         Paragraph(format_currency(item_total), product_cell_style)
@@ -291,11 +271,18 @@ class OrderPDFService:
 
 
 
+            table_width = doc.width
             product_table = Table(
 
                 product_data,
 
-                colWidths=[0.9*inch, 2.4*inch, 0.6*inch, 0.9*inch, 1.2*inch, 0.9*inch, 0.9*inch],
+                colWidths=[
+                    table_width * 0.22,
+                    table_width * 0.34,
+                    table_width * 0.08,
+                    table_width * 0.18,
+                    table_width * 0.18
+                ],
 
                 repeatRows=1
 
@@ -345,8 +332,8 @@ class OrderPDFService:
             elements.append(product_table)
             elements.append(Spacer(1, 14))
 
-            subtotal_value = getattr(order, 'subtotal', None) or order_subtotal
             discount_value = getattr(order, 'total_discount', None) or order_discount
+            subtotal_value = getattr(order, 'subtotal', None) or order_subtotal
             total_value = getattr(order, 'total_amount', None) or order_total
 
             summary_data = [
@@ -355,11 +342,13 @@ class OrderPDFService:
                 [Paragraph('Total a pagar', summary_bold_label_style), Paragraph(f"<b>{format_currency(total_value)}</b>", total_style)]
             ]
 
-            summary_table = Table(summary_data, colWidths=[3.2*inch, 2.8*inch])
+            summary_table = Table(summary_data, colWidths=[5.21*inch, 1.6*inch])
             summary_table.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, -1), colors.white),
                 ('BOX', (0, 0), (-1, -1), 0.8, theme['border']),
-                ('INNERGRID', (0, 0), (-1, -1), 0.3, theme['border']),
+                ('INNERGRID', (0, 0), (-1, -1), 0.3, colors.HexColor('#dfe4ed')),
+                ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+                ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
                 ('LEFTPADDING', (0, 0), (-1, -1), 12),
                 ('RIGHTPADDING', (0, 0), (-1, -1), 12),
                 ('TOPPADDING', (0, 0), (-1, -1), 6),
@@ -367,7 +356,7 @@ class OrderPDFService:
             ]))
 
             elements.append(summary_table)
-            elements.append(Spacer(1, 22))
+            elements.append(Spacer(1, 14))
             
             # 4. INFORMACIÓN ADICIONAL
             status_display = order.get_status_display() if hasattr(order, 'get_status_display') else 'N/A'
@@ -380,7 +369,7 @@ class OrderPDFService:
                 ]
             ]
             
-            details_table = Table(details_block, colWidths=[3.0*inch, 3.0*inch])
+            details_table = Table(details_block, colWidths=[3.8*inch, 3.0*inch])
             details_table.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, -1), colors.white),
                 ('BOX', (0, 0), (-1, -1), 0.8, theme['border']),
@@ -390,7 +379,31 @@ class OrderPDFService:
                 ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
             ]))
             elements.append(details_table)
-            
+            elements.append(Spacer(1, 16))
+            footer_note = ParagraphStyle(
+                'FooterNote',
+                parent=styles['Normal'],
+                fontSize=7,
+                alignment=0,
+                textColor=colors.HexColor('#5a5f65'),
+                fontName='Helvetica'
+            )
+            elements.append(Paragraph(
+                "Los materiales entregados con este documento se reciben por el cliente a entera satisfacción y acorde con el pedido y con el nivel de calidad requerido por el mismo. No se aceptan reclamaciones posteriores a la entrega aceptada.",
+                footer_note
+            ))
+            elements.append(Spacer(1, 10))
+            signature_table = Table(
+                [[Paragraph("Aceptado, Firma y Sello", footer_note)]],
+                colWidths=[doc.width / 2]
+            )
+            signature_table.setStyle(TableStyle([
+                ('LINEABOVE', (0, 0), (-1, -1), 0.5, theme['muted']),
+                ('LEFTPADDING', (0, 0), (-1, -1), 0),
+                ('RIGHTPADDING', (0, 0), (-1, -1), 0),
+            ]))
+            elements.append(signature_table)
+
             # 5. PIE DE PÁGINA
             elements.append(Spacer(1, 40))
             footer_style = ParagraphStyle(

@@ -278,6 +278,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         {showActions && (
           <div className="flex space-x-2">
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onViewDetails?.(product);
@@ -288,6 +289,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </button>
             {product.active && product.in_stock && product.total_stock > 0 && (
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   const options = isSellerExecutive

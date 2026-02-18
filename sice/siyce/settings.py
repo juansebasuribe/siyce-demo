@@ -56,6 +56,7 @@ SIYCE_APPS = [
     'apps.warehouse_roles',
     'apps.cart',
     'apps.order',
+    'apps.client',
 ]
 
 THIRD_PARTY_APPS = [
@@ -194,6 +195,8 @@ CSRF_TRUSTED_ORIGINS = [
     "http://72.61.6.173:8000",
     "http://localhost:5173"
 ]
+
+CORS_ALLOW_CREDENTIALS = True
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",

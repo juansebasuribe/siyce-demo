@@ -6,15 +6,18 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from django.core.exceptions import ValidationError
+from django.db.models import Q, Sum
+from django.utils import timezone
+from datetime import timedelta
 
 from apps.order.services.pdf_service import OrderPDFService
-from apps.order.models import Order, OrderStatus
+from apps.order.models import Order, OrderStatus, OrderHistory
 from apps.order.serializers import (
     OrderSerializer, OrderCreateSerializer, OrderDetailSerializer, 
-    OrderStatusUpdateSerializer
+    OrderStatusUpdateSerializer, AccountReceivableOrderSerializer
 )
 from apps.order.services.services import OrderService, OrderValidationService
-from apps.user.permissions import IsEditor
+from apps.user.permissions import IsSupervisorOrAdmin
 from apps.user.permissions import IsSellerOrHigher
 
 
@@ -404,4 +407,87 @@ class OrderDownloadPDFView(OrderPDFView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+class AccountsReceivableView(APIView):
+    permission_classes = [IsSupervisorOrAdmin]  # ajusta permisos
 
+    def get_queryset(self):
+        qs = Order.objects.filter(payment_type='credit', is_paid=False).select_related('client')
+        client = self.request.query_params.get('client')
+        if client:
+            if client.isdigit():
+                qs = qs.filter(client_id=int(client))
+            else:
+                qs = qs.filter(client__tax_id=client)
+        return qs
+
+    def get(self, request):
+        qs = self.get_queryset()
+        today = timezone.now().date()
+
+        # Rangos de días de vencimiento
+        ranges = [
+            ('0-30', Q(due_date__gte=today - timedelta(days=30))),  # hasta 30 días de vencido
+            ('31-60', Q(due_date__lt=today - timedelta(days=30), due_date__gte=today - timedelta(days=60))),
+            ('61-90', Q(due_date__lt=today - timedelta(days=60), due_date__gte=today - timedelta(days=90))),
+            ('91+', Q(due_date__lt=today - timedelta(days=90))),
+        ]
+
+        stats = {}
+        for label, condition in ranges:
+            filtered = qs.filter(condition)
+            stats[label] = {
+                'count': filtered.count(),
+                'total': filtered.aggregate(total=Sum('total_amount'))['total'] or 0
+            }
+
+        # Paginación del listado detallado
+        paginator = OrderPagination()
+        page = paginator.paginate_queryset(qs, request)
+        serializer = AccountReceivableOrderSerializer(page, many=True)
+        return Response({
+            'summary': stats,
+            'orders': paginator.get_paginated_response(serializer.data).data
+        })
+
+class OrderMarkPaidView(APIView):
+    """
+    Marca una orden a crédito como pagada.
+    Establece is_paid=True y paid_date a la fecha/hora actual.
+    """
+    permission_classes = [IsAuthenticated, IsSupervisorOrAdmin]  # Cambia según necesidad
+
+    def post(self, request, order_identifier):
+        order_service = OrderService()
+        order = order_service.get_order_by_identifier(order_identifier)
+        if not order:
+            return Response(
+                {"detail": "Orden no encontrada."},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Validaciones
+        if order.payment_type != 'credit':
+            return Response(
+                {"detail": "Solo órdenes a crédito pueden ser marcadas como pagadas."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        if order.is_paid:
+            return Response(
+                {"detail": "La orden ya está marcada como pagada."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Actualizar
+        order.is_paid = True
+        order.paid_date = timezone.now()
+        order.save(update_fields=['is_paid', 'paid_date', 'update_date'])
+
+        # Registrar en historial (opcional)
+        OrderHistory.objects.create(
+            order=order,
+            new_status=order.status,
+            notes="Orden marcada como pagada."
+        )
+
+        serializer = OrderDetailSerializer(order)
+        return Response(serializer.data, status=status.HTTP_200_OK)

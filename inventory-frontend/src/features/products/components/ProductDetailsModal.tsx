@@ -9,12 +9,14 @@ interface ProductDetailsModalProps {
   isOpen: boolean;
   product: Product | null;
   onClose: () => void;
+  showWholesale?: boolean;
 }
 
 const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   isOpen,
   product,
-  onClose
+  onClose,
+  showWholesale = true,
 }) => {
   if (!product) return null;
 
@@ -73,19 +75,21 @@ const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3">
             <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4">
               <p className="text-xs font-semibold text-blue-700">Precio detal</p>
               <p className="mt-2 text-xl font-semibold text-blue-900">
                 {formatPrice(retailPrice)}
               </p>
             </div>
-            <div className="rounded-xl border border-amber-100 bg-amber-50/60 p-4">
-              <p className="text-xs font-semibold text-amber-700">Precio distribuidor</p>
-              <p className="mt-2 text-xl font-semibold text-amber-900">
-                {formatPrice(wholesalePrice)}
-              </p>
-            </div>
+            {showWholesale && (
+              <div className="rounded-xl border border-amber-100 bg-amber-50/60 p-4">
+                <p className="text-xs font-semibold text-amber-700">Precio distribuidor</p>
+                <p className="mt-2 text-xl font-semibold text-amber-900">
+                  {formatPrice(wholesalePrice)}
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

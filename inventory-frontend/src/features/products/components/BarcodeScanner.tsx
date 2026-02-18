@@ -30,8 +30,30 @@ const MobileBarcodeScanner: React.FC<MobileBarcodeScannerProps> = ({
     return () => stopScanner();
   }, []);
 
+  const checkVideoInputAvailability = async (): Promise<boolean> => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+      return false;
+    }
+
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      return devices.some((device) => device.kind === 'videoinput');
+    } catch (error) {
+      console.warn('No se pudieron enumerar los dispositivos de video:', error);
+      return false;
+    }
+  };
+
   const startScanner = async () => {
     if (!videoRef.current) return;
+
+    const hasVideoInput = await checkVideoInputAvailability();
+    if (!hasVideoInput) {
+      const message = 'No se encontró cámara trasera.';
+      setErrorMsg(message);
+      onError?.(message);
+      return;
+    }
 
     try {
       setErrorMsg(null);

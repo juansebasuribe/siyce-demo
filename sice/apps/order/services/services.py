@@ -1,10 +1,13 @@
-﻿from django.contrib.auth import get_user_model
+﻿from datetime import timedelta
+from decimal import Decimal
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
-from typing import List, Optional
 from django.utils import timezone
 
+
+from apps.order.models import Order, OrderItem, OrderHistory, OrderStatus
 
 from apps.order.services.pdf_service import OrderPDFService
 
@@ -31,39 +34,82 @@ class OrderService:
         self.order_item_repository = OrderItemRepository()
     
     @transaction.atomic
-    def create_order(self, cart, seller, shipping_address):  # âœ… SOLO 3 parÃ¡metros
-        """
-        Crea una nueva orden - VERSION CORREGIDA
-        """
-        UserModel = get_user_model_lazy()
-        
-        if not isinstance(seller, UserModel):
-            raise ValidationError("El seller debe ser una instancia de User")
-        
-        print(f"Iniciando CREACION de orden para carrito: {cart.cart_uuid}")
-        print(f"eller: {seller.username}")
-        
-        # Validaciones pre-orden
-        self._validate_cart_for_order(cart)
-        
-        # âœ… OBTENER LOCATION DEL SELLER (no recibirla como parÃ¡metro)
+    def create_order(self, cart, seller, shipping_address, client, payment_type='cash', notes=''):
+        # Validar que el carrito tenga items
+        if not cart.items.exists():
+            raise ValidationError("No se puede crear orden con carrito vacío")
+
+        # Calcular totales desde los items del carrito
+        total_items = 0
+        subtotal = Decimal('0.00')
+        discount_total = Decimal('0.00')
+        total_amount = Decimal('0.00')
+
+        cart_items = cart.items.select_related('product').all()
+        for cart_item in cart_items:
+            quantity = cart_item.quantity
+            unit_price = cart_item.unit_price
+            base_price = cart_item.base_unit_price or unit_price
+            discount_amount = cart_item.additional_discount_amount or Decimal('0.00')
+
+            total_items += quantity
+            subtotal += base_price * quantity
+            discount_total += discount_amount * quantity
+            total_amount += unit_price * quantity
+
+        # Validar crédito si aplica
+        if payment_type == 'credit':
+            can, msg = client.can_make_order(total_amount)
+            if not can:
+                raise ValidationError(msg)
+
+        # Calcular fecha de vencimiento para crédito
+        due_date = None
+        if payment_type == 'credit' and client.payment_terms > 0:
+            due_date = timezone.now().date() + timedelta(days=client.payment_terms)
+
+        # Obtener ubicación del vendedor (usando repositorio)
         location = self.order_repository._get_seller_location(seller)
-        print(f"Location asignada automaticamente: {location.name}")
-        
-        # Verificar stock disponible en la location del seller
-        self._check_inventory_availability(cart, location)
-        
+
         # Crear la orden
-        order = self.order_repository.create_order_from_cart(
+        order = Order.objects.create(
             cart=cart,
             seller=seller,
+            location=location,
             shipping_address=shipping_address,
-            location=location  # âœ… Pasar la location obtenida internamente
+            client=client,
+            payment_type=payment_type,
+            notes=notes,
+            due_date=due_date,
+            total_items=total_items,
+            total_price=total_amount,
+            subtotal=subtotal,
+            tax_amount=Decimal('0.00'),
+            total_discount=discount_total,
+            total_amount=total_amount,
         )
-        
-        print(f"Orden creada: {order.order_uuid}")
-        
-        # No confirmar automaticamente; supervisor debe confirmar
+
+        # Crear items de la orden
+        for cart_item in cart_items:
+            OrderItem.objects.create(
+                order=order,
+                product=cart_item.product,
+                quantity=cart_item.quantity,
+                unit_price=cart_item.unit_price,
+                base_unit_price=cart_item.base_unit_price or cart_item.unit_price,
+                additional_discount_percent=cart_item.additional_discount_percent or Decimal('0.00'),
+                additional_discount_amount=cart_item.additional_discount_amount or Decimal('0.00'),
+                product_name=cart_item.product.name,
+                product_bar_code=cart_item.product.bar_code,
+            )
+
+        # Registrar en historial
+        OrderHistory.objects.create(
+            order=order,
+            new_status=OrderStatus.PENDING,
+            notes="Orden creada desde carrito"
+        )
+
         return order
     
     def _validate_cart_for_order(self, cart):

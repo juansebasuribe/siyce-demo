@@ -58,8 +58,6 @@ const Modal: React.FC<ModalProps> = ({
     setMounted(true);
 
     return () => {
-      // No eliminar el portal cuando el componente se desmonta
-      // para evitar errores DOM
     };
   }, []);
 
@@ -133,6 +131,7 @@ const Modal: React.FC<ModalProps> = ({
             
             {showCloseButton && (
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
                 onClick={onClose}

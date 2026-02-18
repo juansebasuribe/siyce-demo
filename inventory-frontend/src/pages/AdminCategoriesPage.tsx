@@ -1,6 +1,6 @@
 ﻿// src/pages/panelCategoriesPage.tsx
 
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2, Edit, RefreshCw, FolderPlus } from 'lucide-react';
 import { categoryService } from '../shared/services/categoryService';
 import type { Category } from '../shared/types/product.types';
@@ -19,21 +19,40 @@ export const AdminCategoriesPage: React.FC = () => {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    loadCategories();
-  }, []);
+  const PAGE_SIZE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
-  const loadCategories = async () => {
+  const loadCategories = useCallback(async (page = 1) => {
     try {
       setLoading(true);
-      const data = await categoryService.getCategories();
-      setCategories(data.sort((a, b) => a.name.localeCompare(b.name)));
+      const data = await categoryService.getCategoriesPage({
+        page,
+        page_size: PAGE_SIZE
+      });
+      setCategories(data.results.sort((a, b) => a.name.localeCompare(b.name)));
+      setTotalPages(data.total_pages || 1);
+      setTotalCount(data.count);
+      setCurrentPage(page);
     } catch (error) {
       console.error('Error al cargar categorías:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [PAGE_SIZE]);
+
+  useEffect(() => {
+    void loadCategories(currentPage);
+  }, [currentPage, loadCategories]);
+
+  const handlePrevPage = useCallback(() => {
+    setCurrentPage(prev => Math.max(1, prev - 1));
+  }, []);
+
+  const handleNextPage = useCallback(() => {
+    setCurrentPage(prev => Math.min(totalPages, prev + 1));
+  }, [totalPages]);
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +81,7 @@ export const AdminCategoriesPage: React.FC = () => {
       setShowCreateModal(false);
       
       // Recargar categorías
-      await loadCategories();
+      await loadCategories(1);
       
       alert('✅ Categoría creada exitosamente');
     } catch (error: any) {
@@ -101,7 +120,7 @@ export const AdminCategoriesPage: React.FC = () => {
       setSelectedCategory(null);
       
       // Recargar
-      await loadCategories();
+      await loadCategories(currentPage);
       
       alert('✅ Categoría actualizada exitosamente');
     } catch (error: any) {
@@ -120,7 +139,7 @@ export const AdminCategoriesPage: React.FC = () => {
     try {
       setLoading(true);
       await categoryService.deleteCategory(category.id);
-      await loadCategories();
+      await loadCategories(currentPage);
       alert('✅ Categoría eliminada exitosamente');
     } catch (error: any) {
       console.error('Error al eliminar categoría:', error);
@@ -190,7 +209,7 @@ export const AdminCategoriesPage: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-gray-500 text-sm">Total Categorías</p>
-                <p className="text-3xl font-bold text-gray-900 mt-1">{categories.length}</p>
+                <p className="text-3xl font-bold text-gray-900 mt-1">{totalCount}</p>
               </div>
               <div className="p-3 bg-indigo-100 rounded-lg">
                 <FolderPlus className="w-6 h-6 text-indigo-600" />
@@ -317,6 +336,35 @@ export const AdminCategoriesPage: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="flex items-center justify-between px-6 py-4 border-t border-gray-200 bg-gray-50">
+            <p className="text-sm text-gray-600">
+              Mostrando{' '}
+              <span className="font-semibold">
+                {totalCount === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}
+              </span>{' '}
+              a{' '}
+              <span className="font-semibold">
+                {Math.min(currentPage * PAGE_SIZE, totalCount)}
+              </span>{' '}
+              de <span className="font-semibold">{totalCount}</span> categorías
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={handlePrevPage}
+                disabled={currentPage === 1 || loading}
+                className="px-3 py-1 rounded border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+              >
+                Anterior
+              </button>
+              <button
+                onClick={handleNextPage}
+                disabled={currentPage >= totalPages || loading}
+                className="px-3 py-1 rounded border border-gray-300 bg-white text-sm text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+              >
+                Siguiente
+              </button>
+            </div>
           </div>
         </div>
       </div>
