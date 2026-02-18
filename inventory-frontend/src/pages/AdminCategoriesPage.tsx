@@ -187,7 +187,7 @@ export const AdminCategoriesPage: React.FC = () => {
         {/* Botones de acción */}
         <div className="mb-6 flex justify-end gap-3">
           <button
-            onClick={loadCategories}
+            onClick={() => void loadCategories(currentPage)}
             disabled={loading}
             className="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors disabled:opacity-50 flex items-center gap-2"
           >

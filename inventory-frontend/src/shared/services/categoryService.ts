@@ -13,6 +13,8 @@ interface CategoryResponse {
   next: string | null;
   previous: string | null;
   results: Category[];
+  total_pages: number;
+  current_page: number;
 }
 
 class CategoryService {
